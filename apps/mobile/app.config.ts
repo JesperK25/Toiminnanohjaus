@@ -6,7 +6,8 @@ import type { ExpoConfig } from 'expo/config';
 //
 // Push notifications need a development build (not Expo Go), an EAS project and, on
 // Android, Firebase Cloud Messaging:
-//   EAS_PROJECT_ID          the EAS project id (not a secret). Push tokens need it.
+//   EAS_PROJECT_ID          overrides the EAS project id below (it is not a secret).
+//                           Push tokens and cloud builds need the id.
 //   GOOGLE_SERVICES_JSON    path to google-services.json. On EAS this is a file env var;
 //                           locally put the file next to this config. It is gitignored.
 const googleServicesFile =
@@ -55,7 +56,7 @@ const config: ExpoConfig = {
   },
   extra: {
     eas: {
-      projectId: process.env.EAS_PROJECT_ID,
+      projectId: process.env.EAS_PROJECT_ID ?? '91414ada-12cb-497c-80b5-d80e2df410bf',
     },
   },
 };

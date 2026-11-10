@@ -13,6 +13,7 @@
   "scripts": {
     "dev:web": "npm run dev -w @kotiohjaus/web",
     "dev:mobile": "npm run start -w @kotiohjaus/mobile",
+    "dev:mobile:go": "npm run start:go -w @kotiohjaus/mobile",
     "db:start": "supabase start && node scripts/setup-local-secrets.mjs",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset && node scripts/setup-local-secrets.mjs",
@@ -20,6 +21,7 @@
     "db:types": "node scripts/gen-types.mjs",
     "db:types:check": "node scripts/gen-types.mjs --check",
     "env:local": "node scripts/write-local-env.mjs",
+    "env:lan": "node scripts/write-local-env.mjs --lan",
     "lint": "eslint . && npm run lint --workspaces --if-present",
     "typecheck": "tsc -p tests/integration && npm run typecheck --workspaces --if-present",
     "test": "npm run test:unit && npm run test:integration",

@@ -5,6 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
+    "start:go": "expo start --go",
     "android": "expo run:android",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit"

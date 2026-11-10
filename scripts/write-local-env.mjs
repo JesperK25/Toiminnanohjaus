@@ -7,11 +7,30 @@
 //
 // Existing files are never overwritten (pass --force to rewrite the two app files).
 // The SECRET key is never written anywhere by this script.
+//
+//   --lan   rewrite apps/mobile/.env.local with this computer's address on the local
+//           network instead of 127.0.0.1, so a phone on the same Wi-Fi can reach the stack.
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { localStatus, repoRoot } from './lib/local-stack.mjs';
 
 const force = process.argv.includes('--force');
+const lan = process.argv.includes('--lan');
+
+/** This computer's IPv4 address on the home or office network, or null. */
+function lanAddress() {
+  const virtual = /vEthernet|WSL|Docker|VirtualBox|VMware|Hyper-V|Loopback|Tailscale|ZeroTier/i;
+  const candidates = [];
+  for (const [name, addresses] of Object.entries(networkInterfaces())) {
+    if (virtual.test(name)) continue;
+    for (const a of addresses ?? []) {
+      if (a.family === 'IPv4' && !a.internal) candidates.push(a.address);
+    }
+  }
+  const isPrivate = (ip) => /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+  return candidates.find(isPrivate) ?? candidates[0] ?? null;
+}
 
 // How the Edge Function containers reach the mock push server on the host.
 // Docker Desktop (Windows, macOS) resolves host.docker.internal by itself. On a plain Linux
@@ -35,9 +54,9 @@ function copyExample(dir) {
 }
 
 /** Fills NAME=value lines of the example with real local values. */
-function writeAppEnv(dir, values) {
+function writeAppEnv(dir, values, overwrite = force) {
   const target = join(repoRoot, dir, '.env.local');
-  if (existsSync(target) && !force) {
+  if (existsSync(target) && !overwrite) {
     console.log(`Kept     ${dir}/.env.local (use --force to rewrite)`);
     return;
   }
@@ -50,7 +69,7 @@ function writeAppEnv(dir, values) {
     })
     .join('\n');
   writeFileSync(target, content, 'utf8');
-  console.log(`Created  ${dir}/.env.local`);
+  console.log(`Wrote    ${dir}/.env.local`);
 }
 
 copyExample('supabase');
@@ -69,7 +88,26 @@ writeAppEnv(join('apps', 'web'), {
   NEXT_PUBLIC_SUPABASE_URL: status.API_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY,
 });
-writeAppEnv(join('apps', 'mobile'), {
-  EXPO_PUBLIC_SUPABASE_URL: status.API_URL,
-  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY,
-});
+// A phone cannot use 127.0.0.1: that is the phone itself. With --lan the mobile app gets
+// this computer's address on the local network. Re-run it if the address changes.
+let mobileUrl = status.API_URL;
+if (lan) {
+  const address = lanAddress();
+  if (!address) {
+    console.error('Could not find a local network address. Is this computer connected?');
+    process.exit(1);
+  }
+  const url = new URL(status.API_URL);
+  url.hostname = address;
+  mobileUrl = url.origin;
+  console.log(`Mobile app will use ${mobileUrl}`);
+}
+
+writeAppEnv(
+  join('apps', 'mobile'),
+  {
+    EXPO_PUBLIC_SUPABASE_URL: mobileUrl,
+    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY,
+  },
+  force || lan,
+);
