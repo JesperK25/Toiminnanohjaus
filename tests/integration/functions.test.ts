@@ -35,9 +35,9 @@ const token = (label: string) => `ExponentPushToken[fn-${label}-${run}]`;
 
 // Database webhooks are asynchronous, so a push caused by an EARLIER test (or test file)
 // can arrive in the middle of a later one. Tests that assert exact numbers therefore use
-// Laura and Sanna, whom no other test ever assigns a visit to: nothing else can push to
-// their devices. Elina and Juho get pushes from many tests, so their messages are always
-// picked out by content (type, visit id), never counted.
+// Laura and Sanna. No other test ever CHANGES a visit of theirs on a published list, so
+// no webhook can push to their devices. Elina and Juho get pushes from many tests, so
+// their messages are always picked out by content (type, visit id), never counted.
 const TOKENS = {
   lauraOk: token('laura-ok'),
   lauraBadTicket: token('laura-bad-ticket'),

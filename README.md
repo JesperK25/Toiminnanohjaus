@@ -15,7 +15,7 @@ drag-and-drop board, and employees work through their list on a phone.
 | **Supervisor web app**  | Next.js 16 (App Router), drag-and-drop board with `@dnd-kit/react`, OneSignal web push             |
 | **Employee mobile app** | Expo SDK 58 (React Native 0.88), Expo Router, Expo push, offline outbox                            |
 | **Backend**             | Supabase: Postgres with row level security, RPCs, Realtime Broadcast, Edge Functions, `pg_cron`    |
-| **Tests**               | Jest: 48 shared, 16 web, 14 mobile unit tests and 115 integration tests against a real local stack |
+| **Tests**               | Jest: 48 shared, 16 web, 20 mobile unit tests and 120 integration tests against a real local stack |
 
 The UI is in Finnish. Code, comments and this README are in English. The original design
 document is [PLAN.md](PLAN.md).
@@ -130,6 +130,8 @@ onwards is unassigned and unpublished.
 - Visit screen: time window, client, address (opens the maps app), instructions, important
   notes, access instructions and the last seven days of documentation.
 - Start and end a visit, write documentation with task checkboxes, report an incident.
+- "Toisten hoitajien käynnit": a read-only list of what the rest of the own team is doing
+  today, with the time, the status, the colleague and the client's name. Nothing else.
 - Drafts are saved on every keystroke. Documentation is queued in an on-device outbox
   and sent when a connection is available; a client-generated UUID makes retries safe.
 
@@ -200,7 +202,10 @@ Principles:
 - **Tenant isolation at the schema level**: every tenant table carries `org_id`, and
   composite foreign keys make a cross-tenant reference impossible even without RLS.
 - **Need-to-know**: an employee sees a client only on the day of a published visit that
-  is assigned to them.
+  is assigned to them. One deliberate, narrow exception: the team list shows the client's
+  **name** for colleagues' visits in the own team today, so the team can coordinate. It
+  comes from one function with a fixed set of columns. The address, phone, instructions,
+  notes and documentation stay with the visit's own assignee, and the tables stay closed.
 - **Append-only records**: `documentation` and `access_log` reject `UPDATE`, `DELETE`
   and `TRUNCATE` through a trigger, for every role including the service role.
   Corrections are new rows that point at the original.
@@ -241,7 +246,9 @@ Run from the repository root. They all work on Windows, macOS and Linux.
 | Command                        | What it does                                                                 |
 | ------------------------------ | ---------------------------------------------------------------------------- |
 | `npm run dev:web`              | Supervisor web app on <http://localhost:3000>                                |
-| `npm run dev:mobile`           | Expo dev server for the mobile app                                           |
+| `npm run dev:mobile`           | Expo dev server for the mobile app (development build)                       |
+| `npm run dev:mobile:go`        | Expo dev server for trying the mobile app in Expo Go                         |
+| `npm run env:lan`              | Point the mobile app at this computer's local network address                |
 | `npm run db:start` / `db:stop` | Start or stop the local Supabase stack                                       |
 | `npm run db:reset`             | Recreate the database from migrations and seed, then store the Vault secrets |
 | `npm run db:types`             | Regenerate TypeScript types from the local schema                            |
@@ -284,6 +291,8 @@ DEFINER` function pins an empty `search_path`.
   100, `DeviceNotRegistered` token removal from tickets and receipts, recipient
   selection, and that no payload contains a client name.
 - Realtime: who may join which private channel.
+- The team list: it shows a colleague's visit with the client's name and nothing more,
+  only for the own team, today and a published list, and the tables behind it stay closed.
 
 "Time travel" in tests is done with data (a visit dated yesterday), never by mocking the
 clock. The tests create fixture visits on today's and future lists and remove or cancel
@@ -316,10 +325,36 @@ then restart the stack. Use a **separate OneSignal app for localhost**.
 
 ## Running the mobile app
 
-The app uses native modules (notifications, SQLite), so it needs a **development build**,
-not Expo Go.
+### Quick try with Expo Go (iPhone or Android, no build)
 
-1. Create an Expo account and an EAS project, and set `EAS_PROJECT_ID`.
+Everything except push notifications can be tried in the free Expo Go app. The phone and
+the computer must be on the same network.
+
+1. Install **Expo Go** on the phone.
+2. Point the mobile app at this computer's address on the local network (a phone cannot
+   use `127.0.0.1`). Run it again if the computer's address changes:
+
+   ```bash
+   npm run env:lan
+   ```
+
+3. Start the dev server in Expo Go mode and scan the QR code with the phone:
+
+   ```bash
+   npm run dev:mobile:go
+   ```
+
+If the app says there is no connection, open `http://<computer-address>:55321/auth/v1/health`
+in the phone's browser. If that does not load, the computer's firewall is blocking the
+phone; allow Node.js and Docker on private networks.
+
+### Development build (needed for push notifications)
+
+Push notifications need a **development build**, not Expo Go. An iPhone build also needs
+a paid Apple Developer account; Android does not.
+
+1. Create an Expo account and an EAS project (`npx eas-cli init` in `apps/mobile`). The
+   project id is in `app.config.ts`; `EAS_PROJECT_ID` overrides it.
 2. Build a development client. `eas build --local` is not supported on Windows, so either
    build in the cloud:
 
@@ -342,8 +377,9 @@ not Expo Go.
 Reaching the local Supabase stack from a device:
 
 - **Android emulator**: set `EXPO_PUBLIC_SUPABASE_URL=http://10.0.2.2:55321`.
-- **Phone over USB**: run `adb reverse tcp:55321 tcp:55321` and keep `127.0.0.1`.
-- **Phone over Wi-Fi**: a hosted Supabase project is the simplest option.
+- **Android phone over USB**: run `adb reverse tcp:55321 tcp:55321` and keep `127.0.0.1`.
+- **Phone on the same network**: `npm run env:lan`, as in the Expo Go steps above.
+- **Anywhere else**: use a hosted Supabase project.
 
 ## Deployment notes
 
@@ -375,6 +411,7 @@ Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes
 | —                                    | Nightly `pg_cron` job generates the next 14 days of visits | The demo keeps working after the seeded range                 |
 | Zod or handwritten validators        | Handwritten                                                | A few small checks did not justify a dependency               |
 | Custom drag sensors                  | The library's defaults                                     | They already do what the plan asked (touch delay, keyboard)   |
+| Employees see only their own visits  | Plus a read-only team list with the client's name only     | Added after the first version so a team can coordinate        |
 
 ## Known gaps
 

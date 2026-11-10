@@ -6,6 +6,7 @@
 import { parseCompletedTasks, parseTasks } from '@kotiohjaus/shared';
 import type { Database, VisitStatus, VisitTask } from '@kotiohjaus/shared';
 import { supabase } from './supabase';
+import type { TeamVisit } from './teamVisits';
 
 type VisitRow = Database['public']['Tables']['visits']['Row'];
 
@@ -192,4 +193,25 @@ export async function transitionVisit(visit: Visit, to: 'in_progress' | 'done'):
   });
   if (error) throw error;
   return toVisit(data);
+}
+
+/**
+ * Colleagues' visits in the employee's own team today (published list only).
+ * The database returns a narrow set of columns: time, status, the colleague's name and
+ * the client's NAME. Addresses, notes and documentation are not part of it.
+ */
+export async function loadTeamVisits(): Promise<TeamVisit[]> {
+  const { data, error } = await supabase.rpc('get_team_visits');
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    visitId: row.visit_id,
+    assigneeId: row.assignee_id,
+    assigneeName: row.assignee_name,
+    clientName: row.client_name,
+    windowStart: row.window_start,
+    windowEnd: row.window_end,
+    durationMin: row.duration_min,
+    status: row.status,
+    sortOrder: row.sort_order,
+  }));
 }

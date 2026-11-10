@@ -49,6 +49,7 @@ export const fi = {
     futureVisit: 'Käynti',
     minutes: (n: number) => `${n} min`,
     announcements: 'Tiedotteet',
+    team: 'Toisten hoitajien käynnit',
     outboxWaiting: (n: number) =>
       n === 1 ? '1 kirjaus odottaa lähetystä.' : `${n} kirjausta odottaa lähetystä.`,
     outboxFailed: (n: number) =>
@@ -132,5 +133,13 @@ export const fi = {
   announcements: {
     title: 'Tiedotteet',
     none: 'Ei tiedotteita.',
+  },
+
+  team: {
+    title: 'Toisten hoitajien käynnit',
+    intro:
+      'Tiimisi muiden hoitajien käynnit tänään. Näet ajan ja asiakkaan nimen. Osoite, ohjeet ja kirjaukset näkyvät vain käynnin tekijälle.',
+    none: 'Ei näytettäviä käyntejä. Lista näkyy, kun päivän työnjako on julkaistu ja tiimisi muilla hoitajilla on käyntejä.',
+    progress: (done: number, total: number) => `${done}/${total} tehty`,
   },
 } as const;

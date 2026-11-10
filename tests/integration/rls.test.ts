@@ -326,6 +326,141 @@ describe('4. need-to-know: a client is visible only on the day of a published vi
   });
 });
 
+describe('team list: colleagues see when and whom, and nothing more', () => {
+  const TEAM_LIST_COLUMNS = [
+    'assignee_id',
+    'assignee_name',
+    'client_name',
+    'duration_min',
+    'sort_order',
+    'status',
+    'visit_id',
+    'window_end',
+    'window_start',
+  ];
+
+  const teamList = async (who: 'elina' | 'timo') => {
+    const { data, error } = await as(who).rpc('get_team_visits');
+    expect(error).toBeNull();
+    return data ?? [];
+  };
+
+  it("shows a colleague's visit today with the client's name only", async () => {
+    // Reino is a client Elina has no visit to, so nothing else could reveal him to her.
+    const juhos = await createVisit({
+      clientId: CLIENT.reino,
+      assignedTo: 'juho',
+      start: '12:00',
+      end: '12:45',
+    });
+
+    const rows = await teamList('elina');
+    const row = rows.find((r) => r.visit_id === juhos.id);
+    expect(row).toMatchObject({
+      assignee_id: userId('juho'),
+      assignee_name: 'Juho Mäkinen',
+      client_name: 'Reino Ahonen',
+      duration_min: 30,
+      status: 'planned',
+    });
+
+    // A fixed, narrow set of columns: no address, phone, instructions or notes.
+    expect(Object.keys(row!).sort()).toEqual(TEAM_LIST_COLUMNS);
+    const everything = JSON.stringify(rows);
+    for (const secret of ['Satamakatu', '7700 900210', 'B-rappu', 'Integration test fixture']) {
+      expect(everything).not.toContain(secret);
+    }
+
+    // The tables stay closed: the name is visible through the list and nowhere else.
+    const visit = await as('elina').from('visits').select('id').eq('id', juhos.id);
+    const client = await as('elina').from('clients').select('id').eq('id', CLIENT.reino);
+    const details = await as('elina').rpc('get_client_for_visit', { p_visit_id: juhos.id });
+    expect(visit.data).toEqual([]);
+    expect(client.data).toEqual([]);
+    expect(details.error?.code).toBe('KO403');
+  });
+
+  it('leaves out own, cancelled, unassigned and other-day visits', async () => {
+    const own = await createVisit({ clientId: CLIENT.aune, assignedTo: 'elina' });
+    const cancelled = await createVisit({
+      clientId: CLIENT.helmi,
+      assignedTo: 'juho',
+      status: 'cancelled',
+    });
+    const unassigned = await createVisit({ clientId: CLIENT.helmi, assignedTo: null });
+    const tomorrow = await createVisit({
+      clientId: CLIENT.helmi,
+      assignedTo: 'juho',
+      date: daysFromToday(1),
+    });
+    const yesterday = await createVisit({
+      clientId: CLIENT.helmi,
+      assignedTo: 'juho',
+      date: daysFromToday(-1),
+      status: 'done',
+    });
+
+    const rows = await teamList('elina');
+    const ids = rows.map((r) => r.visit_id);
+    for (const hidden of [own, cancelled, unassigned, tomorrow, yesterday]) {
+      expect(ids).not.toContain(hidden.id);
+    }
+    expect(rows.every((r) => r.assignee_id !== userId('elina'))).toBe(true);
+
+    // Everything that IS listed belongs to Elina's team, today, and is not cancelled.
+    const { data: visits } = await admin()
+      .from('visits')
+      .select('team_id, visit_date, status')
+      .in('id', ids);
+    expect(visits!.length).toBe(ids.length);
+    expect(
+      visits!.every(
+        (v) => v.team_id === TEAM_EAST && v.visit_date === today() && v.status !== 'cancelled',
+      ),
+    ).toBe(true);
+  });
+
+  it('is limited to the own team and the own organisation', async () => {
+    const east = await createVisit({ clientId: CLIENT.veikko, assignedTo: 'juho' });
+    const west = await createVisit({
+      clientId: CLIENT.paavo,
+      teamId: TEAM_WEST,
+      assignedTo: 'laura',
+    });
+
+    const elina = (await teamList('elina')).map((r) => r.visit_id);
+    const timo = (await teamList('timo')).map((r) => r.visit_id);
+    expect(elina).toContain(east.id);
+    expect(elina).not.toContain(west.id);
+    expect(timo).toContain(west.id);
+    expect(timo).not.toContain(east.id);
+
+    // The second organisation has a single employee, so there is no colleague to list,
+    // and certainly nothing from organisation A.
+    const other = await as('bEmployee').rpc('get_team_visits');
+    expect(other.error).toBeNull();
+    expect(other.data).toEqual([]);
+  });
+
+  it('shows nothing while the list is unpublished', async () => {
+    const juhos = await createVisit({ clientId: CLIENT.veikko, assignedTo: 'juho' });
+    await unpublish(TEAM_EAST, today());
+    try {
+      expect(await teamList('elina')).toEqual([]);
+    } finally {
+      await publish(TEAM_EAST, today());
+    }
+    expect((await teamList('elina')).map((r) => r.visit_id)).toContain(juhos.id);
+  });
+
+  it('is for employees only', async () => {
+    const supervisor = await as('mikael').rpc('get_team_visits');
+    const nobody = await anon().rpc('get_team_visits');
+    expect(supervisor.error?.code).toBe('KO403');
+    expect(nobody.error?.code).toBe('42501');
+  });
+});
+
 describe('9. push tokens', () => {
   const elinaToken = `ExponentPushToken[rls-elina-${Date.now()}]`;
   const juhoToken = `ExponentPushToken[rls-juho-${Date.now()}]`;

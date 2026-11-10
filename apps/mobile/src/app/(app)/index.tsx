@@ -180,6 +180,7 @@ export default function VisitListScreen() {
       }
       ListFooterComponent={
         <View style={{ gap: 12, marginTop: 12 }}>
+          <Button label={fi.list.team} variant="secondary" onPress={() => router.push('/team')} />
           <Button
             label={fi.list.announcements}
             variant="secondary"

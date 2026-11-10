@@ -46,6 +46,7 @@ export default function AppLayout() {
       <Stack.Screen name="visit/[id]/index" options={{ title: fi.visit.title }} />
       <Stack.Screen name="visit/[id]/document" options={{ title: fi.document.title }} />
       <Stack.Screen name="visit/[id]/incident" options={{ title: fi.incident.title }} />
+      <Stack.Screen name="team" options={{ title: fi.team.title }} />
       <Stack.Screen name="announcements" options={{ title: fi.announcements.title }} />
     </Stack>
   );
