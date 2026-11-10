@@ -28,13 +28,21 @@ import {
   waitForOneSignal,
 } from './helpers/mock';
 import { CLIENT, CLIENT_NAMES, TEAM_EAST, TEAM_WEST } from './helpers/seed';
+import { settleWebhooks } from './helpers/webhooks';
 
 const run = Date.now();
 const token = (label: string) => `ExponentPushToken[fn-${label}-${run}]`;
+
+// Database webhooks are asynchronous, so a push caused by an EARLIER test (or test file)
+// can arrive in the middle of a later one. Tests that assert exact numbers therefore use
+// Laura and Sanna, whom no other test ever assigns a visit to: nothing else can push to
+// their devices. Elina and Juho get pushes from many tests, so their messages are always
+// picked out by content (type, visit id), never counted.
 const TOKENS = {
-  elinaOk: token('elina-ok'),
-  elinaBadTicket: token('elina-bad-ticket'),
+  lauraOk: token('laura-ok'),
+  lauraBadTicket: token('laura-bad-ticket'),
   sannaBadReceipt: token('sanna-bad-receipt'),
+  elinaOk: token('elina-ok'),
   juho: token('juho'),
 };
 
@@ -70,6 +78,8 @@ async function expectNoClientNames(): Promise<void> {
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 beforeAll(async () => {
+  // Let webhooks from earlier test files finish before any device is registered.
+  await settleWebhooks();
   // Start from a known state: only this file's tokens exist for the test employees.
   await admin()
     .from('push_tokens')
@@ -79,7 +89,8 @@ beforeAll(async () => {
   await publish(TEAM_WEST, today());
   await publish(TEAM_EAST, daysFromToday(-1));
   await registerToken('elina', TOKENS.elinaOk);
-  await registerToken('elina', TOKENS.elinaBadTicket);
+  await registerToken('laura', TOKENS.lauraOk);
+  await registerToken('laura', TOKENS.lauraBadTicket);
 });
 
 afterAll(async () => {
@@ -150,14 +161,14 @@ describe('publish-list', () => {
     await createVisit({
       clientId: CLIENT.aune,
       date: day,
-      assignedTo: 'elina',
+      assignedTo: 'laura',
       start: '08:00',
       end: '08:45',
     });
     await createVisit({
       clientId: CLIENT.veikko,
       date: day,
-      assignedTo: 'elina',
+      assignedTo: 'laura',
       start: '09:00',
       end: '09:45',
     });
@@ -182,12 +193,12 @@ describe('publish-list', () => {
         e.visit_count,
       ]),
     );
-    expect(counts).toEqual({ [userId('elina')]: 2, [userId('juho')]: 1 });
+    expect(counts).toEqual({ [userId('laura')]: 2, [userId('juho')]: 1 });
 
-    // Recipients: only Elina's devices. Juho has no device and is logged as skipped.
-    const messages = await expoMessages();
+    // Recipients: only Laura's devices. Juho has no device and is logged as skipped.
+    const messages = (await expoMessages()).filter((m) => m.data?.type === 'list_published');
     expect(messages.map((m) => m.to).sort()).toEqual(
-      [TOKENS.elinaBadTicket, TOKENS.elinaOk].sort(),
+      [TOKENS.lauraBadTicket, TOKENS.lauraOk].sort(),
     );
     expect(messages[0]).toMatchObject({
       title: 'Lista julkaistu',
@@ -208,22 +219,22 @@ describe('publish-list', () => {
       .from('notification_log')
       .select('user_id, status, ticket_id, expo_push_token, error')
       .eq('kind', 'list_published')
-      .in('user_id', [userId('elina'), userId('juho')])
+      .in('user_id', [userId('laura'), userId('juho')])
       .gte('created_at', new Date(run).toISOString());
     const byToken = Object.fromEntries(
       (log ?? []).map((l) => [l.expo_push_token ?? `skipped:${l.user_id}`, l]),
     );
-    expect(byToken[TOKENS.elinaOk]).toMatchObject({ status: 'sent' });
-    expect(byToken[TOKENS.elinaOk]!.ticket_id).toBeTruthy();
-    expect(byToken[TOKENS.elinaBadTicket]).toMatchObject({
+    expect(byToken[TOKENS.lauraOk]).toMatchObject({ status: 'sent' });
+    expect(byToken[TOKENS.lauraOk]!.ticket_id).toBeTruthy();
+    expect(byToken[TOKENS.lauraBadTicket]).toMatchObject({
       status: 'error',
       error: 'DeviceNotRegistered',
     });
     expect(byToken[`skipped:${userId('juho')}`]).toMatchObject({ status: 'skipped' });
 
     // A DeviceNotRegistered ticket removes the token straight away.
-    expect(await tokenExists(TOKENS.elinaBadTicket)).toBe(false);
-    expect(await tokenExists(TOKENS.elinaOk)).toBe(true);
+    expect(await tokenExists(TOKENS.lauraBadTicket)).toBe(false);
+    expect(await tokenExists(TOKENS.lauraOk)).toBe(true);
   });
 
   it('sends at most 100 messages per request to Expo', async () => {
@@ -251,7 +262,10 @@ describe('publish-list', () => {
     expect(res.status).toBe(200);
     expect(res.json.push).toEqual({ sent: 205, errors: 0, skipped: 0 });
 
-    const batches = await expoSendBatches();
+    // Only this publish: leave out any batch that an unrelated webhook sent meanwhile.
+    const batches = (await expoSendBatches())
+      .map((batch) => batch.filter((m) => m.data?.type === 'list_published'))
+      .filter((batch) => batch.length > 0);
     expect(batches.map((b) => b.length)).toEqual([100, 100, 5]);
     expect(new Set(batches.flat().map((m) => m.to)).size).toBe(205);
 
@@ -266,6 +280,8 @@ describe('check-push-receipts', () => {
 
   it('marks deliveries and deletes tokens whose receipt says DeviceNotRegistered', async () => {
     await registerToken('sanna', TOKENS.sannaBadReceipt);
+    // Laura has exactly one, working device here, whatever the publish test above did.
+    await admin().from('push_tokens').delete().eq('expo_push_token', TOKENS.lauraBadTicket);
     await unpublish(TEAM_EAST, day);
     await createVisit({
       clientId: CLIENT.aune,
@@ -277,7 +293,7 @@ describe('check-push-receipts', () => {
     await createVisit({
       clientId: CLIENT.veikko,
       date: day,
-      assignedTo: 'elina',
+      assignedTo: 'laura',
       start: '08:00',
       end: '08:45',
     });
@@ -299,29 +315,30 @@ describe('check-push-receipts', () => {
     expect(res.json.delivered as number).toBeGreaterThanOrEqual(1);
 
     expect(await tokenExists(TOKENS.sannaBadReceipt)).toBe(false);
-    expect(await tokenExists(TOKENS.elinaOk)).toBe(true);
+    expect(await tokenExists(TOKENS.lauraOk)).toBe(true);
 
     const { data: log } = await admin()
       .from('notification_log')
       .select('status, error, receipt_checked_at, expo_push_token')
-      .in('expo_push_token', [TOKENS.sannaBadReceipt, TOKENS.elinaOk])
+      .in('expo_push_token', [TOKENS.sannaBadReceipt, TOKENS.lauraOk])
       .gte('created_at', since);
     const sanna = log!.filter((l) => l.expo_push_token === TOKENS.sannaBadReceipt);
     expect(sanna).toHaveLength(1);
     expect(sanna[0]).toMatchObject({ status: 'error', error: 'DeviceNotRegistered' });
     expect(sanna[0]!.receipt_checked_at).not.toBeNull();
-    const elina = log!.filter((l) => l.expo_push_token === TOKENS.elinaOk);
-    expect(elina).toHaveLength(1);
-    expect(elina[0]).toMatchObject({ status: 'delivered' });
+    const laura = log!.filter((l) => l.expo_push_token === TOKENS.lauraOk);
+    expect(laura).toHaveLength(1);
+    expect(laura[0]).toMatchObject({ status: 'delivered' });
 
     // Receipt ids are requested in batches of at most 1000.
     const receiptCalls = (await mockRequests()).filter((r) => r.path === '/expo/push/getReceipts');
     expect(receiptCalls.length).toBeGreaterThanOrEqual(1);
     expect(receiptCalls.every((r) => (r.body as { ids: string[] }).ids.length <= 1000)).toBe(true);
 
-    // Nothing left to check.
+    // A second run finds no failed receipt and removes nothing more.
     const again = await callFunction('check-push-receipts', withSecret({ min_age_seconds: 0 }));
-    expect(again.json.checked).toBe(0);
+    expect(again.json.errors).toBe(0);
+    expect(again.json.tokens_removed).toBe(0);
   });
 });
 
@@ -390,9 +407,7 @@ describe('notify-incident (database webhook -> OneSignal)', () => {
 
 describe('notify-visit-changed (database webhook -> Expo)', () => {
   const messagesFor = async (visitId: string) =>
-    (await expoMessages()).filter(
-      (m) => m.data?.visit_id === visitId || m.data?.type === 'visit_changed',
-    );
+    (await expoMessages()).filter((m) => m.data?.visit_id === visitId);
 
   it('pushes meaningful changes on a published list, and nothing for a reorder', async () => {
     await registerToken('juho', TOKENS.juho);
@@ -521,7 +536,10 @@ describe('check-late-visits', () => {
     const again = await callFunction('check-late-visits', withSecret());
     expect(again.json.late_visits).toBe(0);
     expect((await getVisit(visit.id)).late_alerted_at).toBe(alerted.late_alerted_at);
-    expect(await oneSignalRequests()).toEqual([]);
+    const lateAlerts = (await oneSignalRequests()).filter((r) =>
+      (r.body.headings?.fi ?? '').includes('myöhässä'),
+    );
+    expect(lateAlerts).toEqual([]);
   });
 });
 
@@ -566,7 +584,10 @@ describe('send-announcement', () => {
     expect(res.status).toBe(200);
     expect(res.json.recipients).toBe(3);
 
-    const push = await waitForExpoMessage((m) => m.to === TOKENS.elinaOk, 'the announcement push');
+    const push = await waitForExpoMessage(
+      (m) => m.to === TOKENS.elinaOk && m.data?.type === 'announcement',
+      'the announcement push',
+    );
     expect(push.title).toBe('Uusi tiedote');
     expect(JSON.stringify(await mockRequests())).not.toContain(text);
 

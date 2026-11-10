@@ -3,6 +3,7 @@ import type { Database } from '@kotiohjaus/shared';
 import { admin, userId } from './clients';
 import type { UserName } from './context';
 import { ORG_A, TEAM_EAST } from './seed';
+import { settleWebhooks } from './webhooks';
 
 export type VisitRow = Database['public']['Tables']['visits']['Row'];
 type VisitStatus = Database['public']['Enums']['visit_status'];
@@ -90,18 +91,22 @@ export async function unpublish(teamId: string, date: string): Promise<void> {
  */
 export async function cleanupFixtures(): Promise<void> {
   const ids = createdVisitIds.splice(0);
-  if (ids.length === 0) return;
-  const db = admin();
-  await db.from('incidents').delete().in('visit_id', ids);
-  for (const id of ids) {
-    const { error } = await db.from('visits').delete().eq('id', id);
-    if (error) {
-      await db
-        .from('visits')
-        .update({ status: 'cancelled', cancel_reason: 'test fixture' })
-        .eq('id', id);
+  if (ids.length > 0) {
+    const db = admin();
+    await db.from('incidents').delete().in('visit_id', ids);
+    for (const id of ids) {
+      const { error } = await db.from('visits').delete().eq('id', id);
+      if (error) {
+        await db
+          .from('visits')
+          .update({ status: 'cancelled', cancel_reason: 'test fixture' })
+          .eq('id', id);
+      }
     }
   }
+  // Cancelling a visit on a published list fires a webhook. Let those finish here, so
+  // they do not arrive in the middle of the next test file.
+  await settleWebhooks();
 }
 
 /** Polls until `fn` returns a truthy value, or throws after `timeoutMs`. */

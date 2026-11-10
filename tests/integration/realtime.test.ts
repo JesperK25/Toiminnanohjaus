@@ -16,6 +16,7 @@ import {
   waitFor,
 } from './helpers/fixtures';
 import { CLIENT, ORG_A, TEAM_EAST } from './helpers/seed';
+import { warmUpBroadcasts } from './helpers/webhooks';
 
 type Payload = Record<string, unknown>;
 
@@ -53,6 +54,16 @@ async function join(name: UserName, topic: string, event?: string): Promise<Payl
     });
   });
 }
+
+// On a freshly started stack, Realtime begins relaying database broadcasts only once the
+// first private channel has been joined, and a message sent in the first moments after
+// that is lost. Wait until one harmless message has made the whole round trip, so the
+// tests below measure authorisation and not the service's start-up time.
+beforeAll(async () => {
+  const topic = `user:${userId('aino')}`;
+  const received = await join('aino', topic, 'warmup');
+  await warmUpBroadcasts(topic, 'warmup', () => received.length > 0, 50000);
+}, 60000);
 
 afterAll(async () => {
   for (const { client, channel } of openChannels) await client.removeChannel(channel);

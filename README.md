@@ -385,6 +385,9 @@ Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes
 - **No UI yet** for managing staff, shifts, qualifications, visit plans or new clients,
   and no dialog for adding an extra visit. The database, RLS and RPCs support them; the
   seed provides the data.
+- **Realtime cold start**: right after the Realtime service has started, the first
+  subscriber can miss a change made in the first moments. The board still cannot overwrite
+  anything by mistake: every move carries a version, and a conflict reloads the board.
 - **Offline**: only documentation is queued. Starting or ending a visit and reporting an
   incident need a connection. The session and drafts are stored unencrypted on the phone.
 - **Edge Function hot reload on Windows**: file changes are not always picked up by the
