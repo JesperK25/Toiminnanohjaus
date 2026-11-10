@@ -1,0 +1,49 @@
+{
+  "name": "kotiohjaus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Home-care operations system (demo / portfolio project). Fictional data only.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev:web": "npm run dev -w @kotiohjaus/web",
+    "dev:mobile": "npm run start -w @kotiohjaus/mobile",
+    "db:start": "supabase start && node scripts/setup-local-secrets.mjs",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset && node scripts/setup-local-secrets.mjs",
+    "db:secrets": "node scripts/setup-local-secrets.mjs",
+    "db:types": "node scripts/gen-types.mjs",
+    "db:types:check": "node scripts/gen-types.mjs --check",
+    "env:local": "node scripts/write-local-env.mjs",
+    "lint": "eslint . && npm run lint --workspaces --if-present",
+    "typecheck": "tsc -p tests/integration && npm run typecheck --workspaces --if-present",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "jest --selectProjects shared web mobile",
+    "test:integration": "jest --selectProjects integration --runInBand",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "mock:push": "node scripts/mock-push-server.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@supabase/supabase-js": "2.119.0",
+    "@swc/core": "^1.15.0",
+    "@swc/jest": "^0.2.39",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "eslint": "^9.39.0",
+    "globals": "^16.0.0",
+    "jest": "^30.5.2",
+    "pg": "^8.23.1",
+    "prettier": "^3.9.10",
+    "supabase": "3.1.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.72.2"
+  }
+}

@@ -1,0 +1,24 @@
+# Build context for apps/web/Dockerfile (built from the repository root).
+.git
+.github
+.claude
+**/node_modules
+**/.next
+**/.expo
+**/dist
+**/coverage
+
+# Never send local env files or secrets into an image.
+**/.env
+**/.env.*
+!**/.env.example
+**/google-services.json
+
+# Not needed by the web image. The mobile package.json is kept so that the
+# workspace lockfile still resolves.
+apps/mobile/*
+!apps/mobile/package.json
+supabase
+tests
+scripts
+PLAN.md

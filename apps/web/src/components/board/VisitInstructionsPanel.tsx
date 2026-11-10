@@ -1,0 +1,261 @@
+'use client';
+
+import { useId, useState } from 'react';
+import { helsinkiTimeRange, isVersionConflict } from '@kotiohjaus/shared';
+import type { BoardVisit, VisitTask } from '@kotiohjaus/shared';
+import { useToast } from '@/components/ui/Toaster';
+import type { VisitRow } from '@/lib/data/board';
+import { fi } from '@/lib/fi';
+import { getSupabase } from '@/lib/supabase/client';
+
+interface PanelProps {
+  visit: BoardVisit;
+  assigneeName: string | null;
+  qualificationName: string | null;
+  onClose: () => void;
+  onRow: (row: VisitRow) => void;
+  onRefetch: () => Promise<void>;
+}
+
+const inputClass =
+  'w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 ' +
+  'focus-visible:outline-2 focus-visible:outline-indigo-600';
+
+/** Side sheet for one visit: free-text instructions, the task list, and cancelling. */
+export function VisitInstructionsPanel({
+  visit,
+  assigneeName,
+  qualificationName,
+  onClose,
+  onRow,
+  onRefetch,
+}: PanelProps) {
+  const { toast } = useToast();
+  const titleId = useId();
+  const [instructions, setInstructions] = useState(visit.instructions ?? '');
+  const [tasks, setTasks] = useState<VisitTask[]>(visit.tasks);
+  const [newTask, setNewTask] = useState('');
+  const [applyToFuture, setApplyToFuture] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  // Instructions can be edited until the visit is finished or cancelled.
+  const editable = visit.status === 'planned' || visit.status === 'in_progress';
+
+  function addTask() {
+    const label = newTask.trim();
+    if (label === '') return;
+    setTasks((current) => [...current, { id: crypto.randomUUID(), label }]);
+    setNewTask('');
+  }
+
+  async function handleError(error: unknown) {
+    toast(isVersionConflict(error) ? fi.board.conflict : fi.genericError, 'error');
+    await onRefetch();
+    onClose();
+  }
+
+  async function save() {
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabase().rpc('update_visit_instructions', {
+        p_visit_id: visit.id,
+        p_instructions: instructions,
+        p_tasks: tasks.map((t) => ({ id: t.id, label: t.label })),
+        p_apply_to_future: applyToFuture,
+        p_expected_version: visit.version,
+      });
+      if (error || !data) {
+        await handleError(error);
+        return;
+      }
+      onRow(data);
+      toast(fi.panel.saved, 'success');
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function transition(to: 'cancelled' | 'missed') {
+    let reason: string | null = null;
+    if (to === 'cancelled') {
+      reason = window.prompt(fi.panel.cancelReason, '');
+      if (reason === null) return;
+    } else if (!window.confirm(fi.panel.markMissed)) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabase().rpc('transition_visit', {
+        p_visit_id: visit.id,
+        p_to_status: to,
+        p_expected_version: visit.version,
+        p_reason: reason ?? undefined,
+      });
+      if (error || !data) {
+        await handleError(error);
+        return;
+      }
+      onRow(data);
+      toast(fi.panel.cancelled, 'success');
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <aside
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={titleId}
+      className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-slate-300 bg-white shadow-2xl"
+    >
+      <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 id={titleId} className="text-lg font-semibold text-slate-950">
+            {fi.panel.title}
+          </h2>
+          <p className="text-sm text-slate-800">{visit.clientName}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100"
+        >
+          {fi.close}
+        </button>
+      </header>
+
+      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <dt className="text-slate-600">{fi.panel.window}</dt>
+          <dd className="font-mono">{helsinkiTimeRange(visit.windowStart, visit.windowEnd)}</dd>
+          <dt className="text-slate-600">{fi.panel.duration}</dt>
+          <dd>{fi.board.minutes(visit.durationMin)}</dd>
+          <dt className="text-slate-600">{fi.panel.assignee}</dt>
+          <dd>{assigneeName ?? fi.board.unassigned}</dd>
+          <dt className="text-slate-600">{fi.panel.requiredQualification}</dt>
+          <dd>{qualificationName ?? fi.panel.none}</dd>
+          <dt className="text-slate-600">Tila</dt>
+          <dd>{fi.status[visit.status]}</dd>
+        </dl>
+
+        {!editable && (
+          <p className="rounded bg-slate-100 p-3 text-sm text-slate-800">{fi.panel.readOnly}</p>
+        )}
+
+        <label className="block text-sm font-medium text-slate-900">
+          {fi.panel.instructions}
+          <textarea
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            disabled={!editable || busy}
+            rows={5}
+            className={`${inputClass} mt-1 font-normal`}
+          />
+          <span className="mt-1 block text-xs font-normal text-slate-600">
+            {fi.panel.instructionsHint}
+          </span>
+        </label>
+
+        <fieldset disabled={!editable || busy}>
+          <legend className="text-sm font-medium text-slate-900">{fi.panel.tasks}</legend>
+          <ul className="mt-2 space-y-2">
+            {tasks.map((task) => (
+              <li key={task.id} className="flex items-center gap-2">
+                <input
+                  aria-label={task.label}
+                  value={task.label}
+                  onChange={(e) =>
+                    setTasks((current) =>
+                      current.map((t) => (t.id === task.id ? { ...t, label: e.target.value } : t)),
+                    )
+                  }
+                  className={inputClass}
+                />
+                <button
+                  type="button"
+                  onClick={() => setTasks((current) => current.filter((t) => t.id !== task.id))}
+                  aria-label={fi.panel.removeTask(task.label)}
+                  className="rounded-md border border-slate-300 px-2.5 py-2 text-sm hover:bg-slate-100"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex gap-2">
+            <input
+              aria-label={fi.panel.taskPlaceholder}
+              placeholder={fi.panel.taskPlaceholder}
+              value={newTask}
+              onChange={(e) => setNewTask(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addTask();
+                }
+              }}
+              className={inputClass}
+            />
+            <button
+              type="button"
+              onClick={addTask}
+              className="shrink-0 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
+            >
+              {fi.panel.addTask}
+            </button>
+          </div>
+        </fieldset>
+
+        {visit.planId && editable && (
+          <label className="flex items-start gap-2 text-sm text-slate-900">
+            <input
+              type="checkbox"
+              checked={applyToFuture}
+              onChange={(e) => setApplyToFuture(e.target.checked)}
+              disabled={busy}
+              className="mt-0.5 size-4"
+            />
+            <span>
+              {fi.panel.applyToFuture}
+              <span className="block text-xs text-slate-600">{fi.panel.applyToFutureHint}</span>
+            </span>
+          </label>
+        )}
+      </div>
+
+      <footer className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-5 py-4">
+        <button
+          type="button"
+          onClick={save}
+          disabled={!editable || busy || tasks.some((t) => t.label.trim() === '')}
+          className="rounded-md bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+        >
+          {busy ? fi.saving : fi.save}
+        </button>
+        {visit.status === 'planned' && (
+          <>
+            <button
+              type="button"
+              onClick={() => transition('cancelled')}
+              disabled={busy}
+              className="rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-50"
+            >
+              {fi.panel.cancelVisit}
+            </button>
+            <button
+              type="button"
+              onClick={() => transition('missed')}
+              disabled={busy}
+              className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100 disabled:opacity-50"
+            >
+              {fi.panel.markMissed}
+            </button>
+          </>
+        )}
+      </footer>
+    </aside>
+  );
+}

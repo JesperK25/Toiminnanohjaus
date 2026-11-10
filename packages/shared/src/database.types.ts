@@ -1,0 +1,714 @@
+// GENERATED FILE - do not edit by hand.
+// Regenerate with `npm run db:types` after changing a migration.
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "access_log": {
+                  Row: {
+                    "action": string,"client_id": string,"created_at": string,"id": number,"org_id": string,"user_id": string,"visit_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"client_id": string,"created_at"?: string,"id"?: never,"org_id": string,"user_id": string,"visit_id"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"client_id"?: string,"created_at"?: string,"id"?: never,"org_id"?: string,"user_id"?: string,"visit_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "access_log_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"announcements": {
+                  Row: {
+                    "body": string,"created_at": string,"created_by": string,"id": string,"org_id": string,"team_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"created_by": string,"id"?: string,"org_id": string,"team_id"?: string | null
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"org_id"?: string,"team_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "announcements_org_id_created_by_fkey"
+      columns: ["org_id","created_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "announcements_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "announcements_org_id_team_id_fkey"
+      columns: ["org_id","team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"client_details": {
+                  Row: {
+                    "access_instructions": string | null,"client_id": string,"important_notes": string | null,"org_id": string,"phone": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "access_instructions"?: string | null,"client_id": string,"important_notes"?: string | null,"org_id": string,"phone"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "access_instructions"?: string | null,"client_id"?: string,"important_notes"?: string | null,"org_id"?: string,"phone"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_details_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"client_visit_plans": {
+                  Row: {
+                    "client_id": string,"created_at": string,"default_instructions": string | null,"duration_min": number,"id": string,"is_active": boolean,"org_id": string,"required_qualification_id": string | null,"tasks": NonNullable<Json>,"valid_from": string,"valid_to": string | null,"weekdays": (number)[],"window_end": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"default_instructions"?: string | null,"duration_min": number,"id"?: string,"is_active"?: boolean,"org_id": string,"required_qualification_id"?: string | null,"tasks"?: NonNullable<Json>,"valid_from"?: string,"valid_to"?: string | null,"weekdays": (number)[],"window_end": string,"window_start": string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"default_instructions"?: string | null,"duration_min"?: number,"id"?: string,"is_active"?: boolean,"org_id"?: string,"required_qualification_id"?: string | null,"tasks"?: NonNullable<Json>,"valid_from"?: string,"valid_to"?: string | null,"weekdays"?: (number)[],"window_end"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_visit_plans_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "client_visit_plans_org_id_required_qualification_id_fkey"
+      columns: ["org_id","required_qualification_id"]
+isOneToOne: false
+      referencedRelation: "qualifications"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"clients": {
+                  Row: {
+                    "city": string,"created_at": string,"full_name": string,"id": string,"is_active": boolean,"org_id": string,"postal_code": string,"street_address": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "city": string,"created_at"?: string,"full_name": string,"id"?: string,"is_active"?: boolean,"org_id": string,"postal_code": string,"street_address": string,"team_id": string
+                  }
+                  Update: {
+                    "city"?: string,"created_at"?: string,"full_name"?: string,"id"?: string,"is_active"?: boolean,"org_id"?: string,"postal_code"?: string,"street_address"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "clients_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "clients_org_id_team_id_fkey"
+      columns: ["org_id","team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"documentation": {
+                  Row: {
+                    "author_id": string,"body": string,"client_created_at": string | null,"client_id": string,"completed_tasks": NonNullable<Json>,"corrects_id": string | null,"created_at": string,"id": string,"org_id": string,"visit_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"client_created_at"?: string | null,"client_id": string,"completed_tasks"?: NonNullable<Json>,"corrects_id"?: string | null,"created_at"?: string,"id"?: string,"org_id": string,"visit_id"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"client_created_at"?: string | null,"client_id"?: string,"completed_tasks"?: NonNullable<Json>,"corrects_id"?: string | null,"created_at"?: string,"id"?: string,"org_id"?: string,"visit_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "documentation_corrects_id_fkey"
+      columns: ["corrects_id"]
+isOneToOne: false
+      referencedRelation: "documentation"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "documentation_org_id_author_id_fkey"
+      columns: ["org_id","author_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "documentation_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "documentation_org_id_visit_id_fkey"
+      columns: ["org_id","visit_id"]
+isOneToOne: false
+      referencedRelation: "visits"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"incidents": {
+                  Row: {
+                    "created_at": string,"id": string,"message": string | null,"org_id": string,"reported_by": string,"resolved_at": string | null,"resolved_by": string | null,"type": Database["public"]['Enums']["incident_type"],"visit_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"message"?: string | null,"org_id": string,"reported_by": string,"resolved_at"?: string | null,"resolved_by"?: string | null,"type": Database["public"]['Enums']["incident_type"],"visit_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"message"?: string | null,"org_id"?: string,"reported_by"?: string,"resolved_at"?: string | null,"resolved_by"?: string | null,"type"?: Database["public"]['Enums']["incident_type"],"visit_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "incidents_org_id_reported_by_fkey"
+      columns: ["org_id","reported_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "incidents_org_id_resolved_by_fkey"
+      columns: ["org_id","resolved_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "incidents_org_id_visit_id_fkey"
+      columns: ["org_id","visit_id"]
+isOneToOne: false
+      referencedRelation: "visits"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"list_publications": {
+                  Row: {
+                    "org_id": string,"published_at": string,"published_by": string,"team_id": string,"visit_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "org_id": string,"published_at"?: string,"published_by": string,"team_id": string,"visit_date": string
+                  }
+                  Update: {
+                    "org_id"?: string,"published_at"?: string,"published_by"?: string,"team_id"?: string,"visit_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "list_publications_org_id_published_by_fkey"
+      columns: ["org_id","published_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "list_publications_org_id_team_id_fkey"
+      columns: ["org_id","team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"notification_log": {
+                  Row: {
+                    "channel": Database["public"]['Enums']["notification_channel"],"created_at": string,"error": string | null,"expo_push_token": string | null,"id": string,"kind": string,"receipt_checked_at": string | null,"ref_id": string | null,"status": Database["public"]['Enums']["notification_status"],"ticket_id": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": Database["public"]['Enums']["notification_channel"],"created_at"?: string,"error"?: string | null,"expo_push_token"?: string | null,"id"?: string,"kind": string,"receipt_checked_at"?: string | null,"ref_id"?: string | null,"status": Database["public"]['Enums']["notification_status"],"ticket_id"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "channel"?: Database["public"]['Enums']["notification_channel"],"created_at"?: string,"error"?: string | null,"expo_push_token"?: string | null,"id"?: string,"kind"?: string,"receipt_checked_at"?: string | null,"ref_id"?: string | null,"status"?: Database["public"]['Enums']["notification_status"],"ticket_id"?: string | null,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"organizations": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"time_zone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"time_zone"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"time_zone"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"push_tokens": {
+                  Row: {
+                    "created_at": string,"expo_push_token": string,"id": string,"last_seen_at": string,"platform": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expo_push_token": string,"id"?: string,"last_seen_at"?: string,"platform": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"expo_push_token"?: string,"id"?: string,"last_seen_at"?: string,"platform"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"qualifications": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"org_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"org_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"org_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "qualifications_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"shifts": {
+                  Row: {
+                    "created_at": string,"ends_at": string,"id": string,"org_id": string,"shift_date": string | null,"starts_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"ends_at": string,"id"?: string,"org_id": string,"shift_date"?: never,"starts_at": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"ends_at"?: string,"id"?: string,"org_id"?: string,"shift_date"?: never,"starts_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shifts_org_id_user_id_fkey"
+      columns: ["org_id","user_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    }
+                  ]
+                },"staff": {
+                  Row: {
+                    "created_at": string,"full_name": string,"is_active": boolean,"org_id": string,"role": Database["public"]['Enums']["staff_role"],"team_id": string | null,"title": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"full_name": string,"is_active"?: boolean,"org_id": string,"role": Database["public"]['Enums']["staff_role"],"team_id"?: string | null,"title"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"full_name"?: string,"is_active"?: boolean,"org_id"?: string,"role"?: Database["public"]['Enums']["staff_role"],"team_id"?: string | null,"title"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_org_id_team_id_fkey"
+      columns: ["org_id","team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"staff_qualifications": {
+                  Row: {
+                    "created_at": string,"org_id": string,"qualification_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"org_id": string,"qualification_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"org_id"?: string,"qualification_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_qualifications_org_id_qualification_id_fkey"
+      columns: ["org_id","qualification_id"]
+isOneToOne: false
+      referencedRelation: "qualifications"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "staff_qualifications_org_id_user_id_fkey"
+      columns: ["org_id","user_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    }
+                  ]
+                },"teams": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"org_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"org_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"org_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "teams_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"visits": {
+                  Row: {
+                    "assigned_to": string | null,"cancel_reason": string | null,"client_id": string,"created_at": string,"duration_min": number,"ended_at": string | null,"id": string,"instructions": string | null,"late_alerted_at": string | null,"org_id": string,"plan_id": string | null,"required_qualification_id": string | null,"sort_order": number,"started_at": string | null,"status": Database["public"]['Enums']["visit_status"],"tasks": NonNullable<Json>,"team_id": string,"updated_at": string,"version": number,"visit_date": string,"window_end": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_to"?: string | null,"cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"duration_min": number,"ended_at"?: string | null,"id"?: string,"instructions"?: string | null,"late_alerted_at"?: string | null,"org_id": string,"plan_id"?: string | null,"required_qualification_id"?: string | null,"sort_order"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["visit_status"],"tasks"?: NonNullable<Json>,"team_id": string,"updated_at"?: string,"version"?: number,"visit_date": string,"window_end": string,"window_start": string
+                  }
+                  Update: {
+                    "assigned_to"?: string | null,"cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"duration_min"?: number,"ended_at"?: string | null,"id"?: string,"instructions"?: string | null,"late_alerted_at"?: string | null,"org_id"?: string,"plan_id"?: string | null,"required_qualification_id"?: string | null,"sort_order"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["visit_status"],"tasks"?: NonNullable<Json>,"team_id"?: string,"updated_at"?: string,"version"?: number,"visit_date"?: string,"window_end"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "visits_org_id_assigned_to_fkey"
+      columns: ["org_id","assigned_to"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "visits_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "visits_org_id_plan_id_fkey"
+      columns: ["org_id","plan_id"]
+isOneToOne: false
+      referencedRelation: "client_visit_plans"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "visits_org_id_required_qualification_id_fkey"
+      columns: ["org_id","required_qualification_id"]
+isOneToOne: false
+      referencedRelation: "qualifications"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "visits_org_id_team_id_fkey"
+      columns: ["org_id","team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "add_documentation":
+{ Args: { "p_body": string,"p_client_created_at"?: string,"p_completed_tasks"?: Json,"p_corrects_id"?: string,"p_id": string,"p_visit_id": string }; Returns: string
+                           },
+"assign_visit":
+{ Args: { "p_assignee": string,"p_expected_version": number,"p_target_index": number,"p_visit_id": string }; Returns: {
+              "assigned_to": string | null,
+"cancel_reason": string | null,
+"client_id": string,
+"created_at": string,
+"duration_min": number,
+"ended_at": string | null,
+"id": string,
+"instructions": string | null,
+"late_alerted_at": string | null,
+"org_id": string,
+"plan_id": string | null,
+"required_qualification_id": string | null,
+"sort_order": number,
+"started_at": string | null,
+"status": Database["public"]['Enums']["visit_status"],
+"tasks": NonNullable<Json>,
+"team_id": string,
+"updated_at": string,
+"version": number,
+"visit_date": string,
+"window_end": string,
+"window_start": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "visits"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"bulk_assign":
+{ Args: { "p_items": Json,"p_team_id": string,"p_visit_date": string }; Returns: {
+              "assigned_to": string | null,
+"cancel_reason": string | null,
+"client_id": string,
+"created_at": string,
+"duration_min": number,
+"ended_at": string | null,
+"id": string,
+"instructions": string | null,
+"late_alerted_at": string | null,
+"org_id": string,
+"plan_id": string | null,
+"required_qualification_id": string | null,
+"sort_order": number,
+"started_at": string | null,
+"status": Database["public"]['Enums']["visit_status"],
+"tasks": NonNullable<Json>,
+"team_id": string,
+"updated_at": string,
+"version": number,
+"visit_date": string,
+"window_end": string,
+"window_start": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "visits"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"generate_visits":
+{ Args: { "p_from": string,"p_team_id"?: string,"p_to": string }; Returns: number
+                           },
+"get_client":
+{ Args: { "p_client_id": string }; Returns: Json
+                           },
+"get_client_documentation":
+{ Args: { "p_client_id": string,"p_from": string,"p_to": string }; Returns: Json
+                           },
+"get_client_for_visit":
+{ Args: { "p_visit_id": string }; Returns: Json
+                           },
+"mark_late_visits":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "org_id": string,"team_id": string,"visit_id": string,"window_end": string
+            }[]
+                           },
+"publish_list":
+{ Args: { "p_team_id": string,"p_visit_date": string }; Returns: Json
+                           },
+"register_push_token":
+{ Args: { "p_platform": string,"p_token": string }; Returns: undefined
+                           },
+"report_incident":
+{ Args: { "p_message"?: string,"p_type": Database["public"]['Enums']["incident_type"],"p_visit_id": string }; Returns: string
+                           },
+"transition_visit":
+{ Args: { "p_expected_version": number,"p_reason"?: string,"p_to_status": Database["public"]['Enums']["visit_status"],"p_visit_id": string }; Returns: {
+              "assigned_to": string | null,
+"cancel_reason": string | null,
+"client_id": string,
+"created_at": string,
+"duration_min": number,
+"ended_at": string | null,
+"id": string,
+"instructions": string | null,
+"late_alerted_at": string | null,
+"org_id": string,
+"plan_id": string | null,
+"required_qualification_id": string | null,
+"sort_order": number,
+"started_at": string | null,
+"status": Database["public"]['Enums']["visit_status"],
+"tasks": NonNullable<Json>,
+"team_id": string,
+"updated_at": string,
+"version": number,
+"visit_date": string,
+"window_end": string,
+"window_start": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "visits"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"unregister_push_token":
+{ Args: { "p_token": string }; Returns: undefined
+                           },
+"update_visit_instructions":
+{ Args: { "p_apply_to_future": boolean,"p_expected_version": number,"p_instructions": string,"p_tasks": Json,"p_visit_id": string }; Returns: {
+              "assigned_to": string | null,
+"cancel_reason": string | null,
+"client_id": string,
+"created_at": string,
+"duration_min": number,
+"ended_at": string | null,
+"id": string,
+"instructions": string | null,
+"late_alerted_at": string | null,
+"org_id": string,
+"plan_id": string | null,
+"required_qualification_id": string | null,
+"sort_order": number,
+"started_at": string | null,
+"status": Database["public"]['Enums']["visit_status"],
+"tasks": NonNullable<Json>,
+"team_id": string,
+"updated_at": string,
+"version": number,
+"visit_date": string,
+"window_end": string,
+"window_start": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "visits"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"upsert_client_details":
+{ Args: { "p_access_instructions": string,"p_client_id": string,"p_important_notes": string,"p_phone": string }; Returns: undefined
+                           }
+          }
+          Enums: {
+            "incident_type": "no_answer"|"need_help"|"other","notification_channel": "expo"|"onesignal","notification_status": "sent"|"delivered"|"error"|"skipped","staff_role": "supervisor"|"employee","visit_status": "planned"|"in_progress"|"done"|"cancelled"|"missed"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "incident_type": ["no_answer", "need_help", "other"],"notification_channel": ["expo", "onesignal"],"notification_status": ["sent", "delivered", "error", "skipped"],"staff_role": ["supervisor", "employee"],"visit_status": ["planned", "in_progress", "done", "cancelled", "missed"]
+          }
+        }
+} as const

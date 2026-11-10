@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+
+/* Tailwind does not scan workspace packages or node_modules; everything styled lives here. */
+@source '../';
+
+@theme inline {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* A drag must not select text or scroll the page on touch devices. */
+[data-testid^='visit-'] {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,394 @@
+# Kotiohjaus
+
+A home-care operations system: supervisors plan and publish each day's visits on a
+drag-and-drop board, and employees work through their list on a phone.
+
+> **Demo / portfolio project.** It never stores real client or patient data. All seed and
+> test data is fictional, and there is deliberately **no field for a Finnish personal
+> identity code (henkilötunnus)**. The system follows health-care security principles
+> (need-to-know access, access logging, immutable records), but it does **not** claim to
+> meet the requirements of the Finnish Act on the Processing of Client Data in Healthcare
+> and Social Welfare (703/2023). Do not put real data into it.
+
+|                         |                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| **Supervisor web app**  | Next.js 16 (App Router), drag-and-drop board with `@dnd-kit/react`, OneSignal web push             |
+| **Employee mobile app** | Expo SDK 58 (React Native 0.88), Expo Router, Expo push, offline outbox                            |
+| **Backend**             | Supabase: Postgres with row level security, RPCs, Realtime Broadcast, Edge Functions, `pg_cron`    |
+| **Tests**               | Jest: 48 shared, 16 web, 14 mobile unit tests and 115 integration tests against a real local stack |
+
+The UI is in Finnish. Code, comments and this README are in English. The original design
+document is [PLAN.md](PLAN.md).
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Demo sign-in](#demo-sign-in)
+- [What it does](#what-it-does)
+- [Architecture](#architecture)
+- [Security model](#security-model)
+- [Repository layout](#repository-layout)
+- [Commands](#commands)
+- [Testing](#testing)
+- [Push notifications and accounts](#push-notifications-and-accounts)
+- [Running the mobile app](#running-the-mobile-app)
+- [Deployment notes](#deployment-notes)
+- [Differences from the plan](#differences-from-the-plan)
+- [Known gaps](#known-gaps)
+
+## Quick start
+
+You need **Node.js 22.13+ or 24.3+** (the repo is developed on Node 24) and
+**Docker Desktop** running. No accounts are needed for local development.
+
+```bash
+npm install
+```
+
+```bash
+npm run env:local
+```
+
+```bash
+npm run db:start
+```
+
+```bash
+npm run env:local
+```
+
+```bash
+npm run dev:web
+```
+
+Then open <http://localhost:3000>.
+
+What the steps do:
+
+1. `npm install` installs every workspace, including the pinned Supabase CLI.
+2. The first `npm run env:local` creates `supabase/.env` and `supabase/functions/.env`
+   from their examples (placeholders are enough locally).
+3. `npm run db:start` starts the local Supabase stack, applies the migrations, seeds the
+   demo data and stores two Vault secrets that database triggers need.
+4. The second `npm run env:local` writes `apps/web/.env.local` and
+   `apps/mobile/.env.local` with the local API URL and the **publishable** key.
+
+The local stack uses ports **553xx** (API `55321`, database `55322`, Studio `55323`), not
+Supabase's default 543xx, so it can run next to another local Supabase project.
+
+To see the notifications the system would send, run the mock push server in a second
+terminal. Locally, nothing ever sends a real push or SMS.
+
+```bash
+npm run mock:push
+```
+
+## Demo sign-in
+
+Sign-in is phone OTP. Every demo number uses the fixed code **`123456`**. The numbers
+are from Ofcom's drama range, which is never allocated to real subscribers.
+
+| Phone             | User            | Role                                    |
+| ----------------- | --------------- | --------------------------------------- |
+| `+44 7700 900001` | Aino Virtanen   | Supervisor, alerts for all teams        |
+| `+44 7700 900002` | Mikael Lahtinen | Supervisor, Itäinen tiimi               |
+| `+44 7700 900003` | Elina Korhonen  | Employee, Itäinen tiimi                 |
+| `+44 7700 900004` | Juho Mäkinen    | Employee, Itäinen tiimi                 |
+| `+44 7700 900005` | Sanna Nieminen  | Employee, Itäinen tiimi (evening shift) |
+| `+44 7700 900006` | Timo Heikkinen  | Employee, Läntinen tiimi                |
+| `+44 7700 900007` | Laura Koskinen  | Employee, Läntinen tiimi                |
+
+Supervisors use the web app. Employees use the mobile app; on the web they get a page
+that points them to it. A second organisation (`+44 7700 900101`, `+44 7700 900102`)
+exists so the tests can prove tenant isolation.
+
+The seed is relative to the day you run it: the last eight days are assigned, done and
+documented, today is published with the evening visits still unassigned, and tomorrow
+onwards is unassigned and unpublished.
+
+## What it does
+
+**Supervisor (web)**
+
+- Schedule board per team and day: an unassigned column plus one column per employee on
+  shift. Visits are moved by mouse, touch or keyboard.
+- Warnings that never block: overlapping time windows, missing qualification, shift
+  exceeded, window outside the shift, missing instructions. A workload meter per employee.
+- Optimistic moves with rollback. Each visit has a version; if another supervisor changed
+  it first, the move is rejected, the board is reloaded and a message explains why.
+- Other supervisors' changes arrive over Realtime within about a second.
+- "Copy previous week", "Create visits" from visit plans, and "Publish list", which
+  pushes "your list is published" to the affected employees.
+- Visit instructions and task lists, optionally applied to all future visits of the plan.
+- Clients (sensitive details behind an access-logged RPC), incidents with live updates,
+  and announcements.
+
+**Employee (mobile)**
+
+- Today's published list in the supervisor's order, with pull-to-refresh and live updates.
+  Tomorrow's list shows times and durations only; client data unlocks on the day.
+- Visit screen: time window, client, address (opens the maps app), instructions, important
+  notes, access instructions and the last seven days of documentation.
+- Start and end a visit, write documentation with task checkboxes, report an incident.
+- Drafts are saved on every keystroke. Documentation is queued in an on-device outbox
+  and sent when a connection is available; a client-generated UUID makes retries safe.
+
+**Notifications**
+
+| Event                                                                                   | Recipient                   | Channel                                      |
+| --------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------- |
+| List published                                                                          | Employees with visits on it | Expo push                                    |
+| Visit added, moved away, retimed, instructions changed or cancelled on a published list | Old and new assignee        | Expo push                                    |
+| Announcement                                                                            | The team's employees        | Expo push (no announcement text in the push) |
+| Incident reported                                                                       | Supervisors of that team    | OneSignal web push                           |
+| Published visit not started by the end of its window (checked every 10 min)             | Supervisors of that team    | OneSignal web push                           |
+
+No push ever contains a client name or health data: only a type, a time, a team, a count
+and a deep link to a page that requires sign-in.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    W["Supervisor web app<br/>Next.js 16 · dnd-kit · OneSignal Web SDK"]
+    M["Employee mobile app<br/>Expo SDK 58 · expo-notifications"]
+  end
+
+  subgraph Supabase
+    AUTH["Auth<br/>phone OTP"]
+    PG[("PostgreSQL<br/>RLS · RPCs · triggers<br/>pg_cron · pg_net · Vault")]
+    RT["Realtime<br/>private Broadcast channels"]
+    EF["Edge Functions<br/>publish-list · send-announcement<br/>notify-visit-changed · notify-incident<br/>check-late-visits · check-push-receipts"]
+  end
+
+  EXPO["Expo Push API"]
+  OS["OneSignal REST API"]
+
+  W -- "publishable key + user JWT" --> PG
+  M -- "publishable key + user JWT" --> PG
+  W -- "functions.invoke (user JWT)" --> EF
+  W --> AUTH
+  M --> AUTH
+  PG -- "broadcast" --> RT
+  RT --> W
+  RT --> M
+  PG -- "pg_net + secret key from Vault" --> EF
+  EF -- "secret key" --> PG
+  EF --> EXPO --> M
+  EF --> OS --> W
+```
+
+Principles:
+
+1. **The database is the only authority.** Authorisation lives in RLS policies, RPCs and
+   column grants. Edge Functions call the database _as the user_ for anything that needs
+   authorisation and use the admin client only for fan-out (recipient lookups, logging).
+2. **Sensitive reads go through RPCs that write the access log.** RLS can filter a read
+   but cannot log it, so `client_details` and `documentation` have no direct `SELECT` path.
+3. **Logic the UI also needs is pure TypeScript** in `packages/shared` (moving visits,
+   warnings, workload, copy previous week). The SQL RPCs enforce the same rules on the
+   server, and tests cover both.
+
+## Security model
+
+- **RLS on every table**, with at least one explicit policy each. Tables with no direct
+  access have a restrictive `using (false)` policy. A catalog test asserts this.
+- **`anon` has no privileges at all.** `authenticated` gets only what each policy needs.
+- **Column grants**: a signed-in user can update only a visit's instructions, tasks and
+  times. Assignee, order, status and version change only inside `SECURITY DEFINER` RPCs.
+- **Tenant isolation at the schema level**: every tenant table carries `org_id`, and
+  composite foreign keys make a cross-tenant reference impossible even without RLS.
+- **Need-to-know**: an employee sees a client only on the day of a published visit that
+  is assigned to them.
+- **Append-only records**: `documentation` and `access_log` reject `UPDATE`, `DELETE`
+  and `TRUNCATE` through a trigger, for every role including the service role.
+  Corrections are new rows that point at the original.
+- **Keys**: clients use the publishable key. The secret key exists only in Edge
+  Functions, Vault and CI. It is never in a migration, the seed or a client bundle.
+- **Realtime**: private Broadcast channels, authorised by RLS on `realtime.messages`.
+- **OneSignal**: Identity Verification does not cover the Web SDK, so a browser could
+  claim another user's id. Recipients are therefore always computed from the database
+  (`include_aliases.external_id`), never from tags, and payloads carry no personal data.
+
+Error codes raised by the RPCs (readable as `error.code`): `KO401` not staff, `KO403`
+forbidden, `KO404` not found, `KO405` append-only, `KO409` version conflict, `KO422`
+invalid input or state.
+
+## Repository layout
+
+```
+apps/
+  web/                 Next.js 16 supervisor app, Dockerfile (standalone output)
+  mobile/              Expo SDK 58 employee app (Expo Router, dev build)
+packages/
+  shared/              database types (generated), domain types, validation,
+                       board logic, Helsinki date helpers
+supabase/
+  config.toml          local stack (ports 553xx, test OTP numbers)
+  migrations/          schema, RLS, RPCs, triggers, Realtime, cron jobs
+  functions/           Edge Functions (Deno) and their shared helpers
+  seed.sql             fictional demo data
+tests/integration/     Jest against the local stack: RLS, RPCs, Edge Functions, Realtime
+scripts/               cross-platform Node scripts (env files, Vault secrets, types, mock push)
+.github/workflows/     CI
+```
+
+## Commands
+
+Run from the repository root. They all work on Windows, macOS and Linux.
+
+| Command                        | What it does                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `npm run dev:web`              | Supervisor web app on <http://localhost:3000>                                |
+| `npm run dev:mobile`           | Expo dev server for the mobile app                                           |
+| `npm run db:start` / `db:stop` | Start or stop the local Supabase stack                                       |
+| `npm run db:reset`             | Recreate the database from migrations and seed, then store the Vault secrets |
+| `npm run db:types`             | Regenerate TypeScript types from the local schema                            |
+| `npm run env:local`            | Create the local `.env` files                                                |
+| `npm run mock:push`            | Mock Expo / OneSignal server that prints every push                          |
+| `npm run lint` / `typecheck`   | ESLint and TypeScript for every workspace                                    |
+| `npm run test:unit`            | Shared, web and mobile unit tests                                            |
+| `npm run test:integration`     | Integration tests (needs the local stack)                                    |
+| `npm test`                     | Unit tests, then integration tests                                           |
+
+Studio for the local database is at <http://127.0.0.1:55323>.
+
+## Testing
+
+```bash
+npm run test:unit
+```
+
+```bash
+npm run test:integration
+```
+
+The integration tests need the local stack. If it is not running they **fail** with a
+clear message; nothing is skipped. They sign each test user in once through the real
+test-OTP flow, so every assertion runs with a real JWT against real RLS.
+
+What they cover:
+
+- A user of one organisation sees nothing of another, in every table and RPC.
+- An employee does not see an unpublished list, another employee's visits, or a client
+  without a published visit today (yesterday's visit no longer counts).
+- Documentation and the access log cannot be changed by the author, a supervisor or the
+  service role.
+- `assign_visit` rejects a stale version and a call from an employee; reordering does
+  not bump versions.
+- The visit state machine, column grants, visit generation (idempotent, correct on DST
+  change days), and a catalog check that every table has RLS and every `SECURITY
+DEFINER` function pins an empty `search_path`.
+- Edge Functions over HTTP with a mock Expo / OneSignal server: auth modes, batches of
+  100, `DeviceNotRegistered` token removal from tickets and receipts, recipient
+  selection, and that no payload contains a client name.
+- Realtime: who may join which private channel.
+
+"Time travel" in tests is done with data (a visit dated yesterday), never by mocking the
+clock. The tests create fixture visits on today's and future lists and remove or cancel
+them afterwards; run `npm run db:reset` for pristine demo data.
+
+Jest cannot run async Server Components, so the web unit tests cover client components
+and pure logic. Native mobile builds are not part of CI.
+
+## Push notifications and accounts
+
+Local development and the tests need **no accounts**. These are needed to see real
+notifications on real devices:
+
+| Service           | Needed for                                                 | Where the values go                                                                                                              |
+| ----------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Expo / EAS        | Push tokens need an EAS project id; cloud dev builds       | `EAS_PROJECT_ID` when building; optional `EXPO_ACCESS_TOKEN` in function secrets                                                 |
+| Firebase (FCM V1) | Android push delivery                                      | Service account key uploaded to EAS; `google-services.json` beside `apps/mobile/app.config.ts` (gitignored)                      |
+| OneSignal         | Supervisor web push                                        | `NEXT_PUBLIC_ONESIGNAL_APP_ID` in `apps/web/.env.local`; `ONESIGNAL_APP_ID` and `ONESIGNAL_API_KEY` in `supabase/functions/.env` |
+| Twilio Verify     | A real SMS code (optional)                                 | `supabase/.env`                                                                                                                  |
+| Supabase (hosted) | A public demo, or testing on a phone over HTTPS (optional) | Publishable key in the app env files; secret key in Vault                                                                        |
+
+To send real pushes from the local stack, edit `supabase/functions/.env`:
+
+```
+EXPO_PUSH_API_URL=https://exp.host/--/api/v2
+ONESIGNAL_API_URL=https://api.onesignal.com
+```
+
+then restart the stack. Use a **separate OneSignal app for localhost**.
+
+## Running the mobile app
+
+The app uses native modules (notifications, SQLite), so it needs a **development build**,
+not Expo Go.
+
+1. Create an Expo account and an EAS project, and set `EAS_PROJECT_ID`.
+2. Build a development client. `eas build --local` is not supported on Windows, so either
+   build in the cloud:
+
+   ```bash
+   npx eas-cli build --profile development --platform android
+   ```
+
+   or build locally with Android Studio installed:
+
+   ```bash
+   npm run android -w @kotiohjaus/mobile
+   ```
+
+3. Start the dev server:
+
+   ```bash
+   npm run dev:mobile
+   ```
+
+Reaching the local Supabase stack from a device:
+
+- **Android emulator**: set `EXPO_PUBLIC_SUPABASE_URL=http://10.0.2.2:55321`.
+- **Phone over USB**: run `adb reverse tcp:55321 tcp:55321` and keep `127.0.0.1`.
+- **Phone over Wi-Fi**: a hosted Supabase project is the simplest option.
+
+## Deployment notes
+
+- **Web**: `apps/web/Dockerfile` builds a standalone image from the repository root.
+  `NEXT_PUBLIC_*` values are build arguments because Next.js inlines them at build time.
+- **Database**: `supabase db push --remote` applies the migrations. Then create two Vault
+  secrets by hand, `project_url` and `secret_key`, so triggers and cron jobs can call the
+  Edge Functions. Turn off "Allow public access" for Realtime.
+- **Do not run `supabase config push`** with this `config.toml` against a real project:
+  it would copy the test OTP numbers to it. A hosted project that has them must stay
+  demo-only.
+- **Edge Functions**: `supabase functions deploy`, and set the push variables with
+  `supabase secrets set`.
+
+## Differences from the plan
+
+Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes:
+
+| Plan                                 | Implemented                                                | Why                                                           |
+| ------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------- |
+| Supabase CLI 3.0.0, Next 16.4.5      | CLI 3.1.0, Next 16.4.6                                     | Newer patch releases were out                                 |
+| Node 26                              | Node 24                                                    | Matches the development machine; Expo supports both           |
+| Default Supabase ports               | Ports 553xx                                                | Another local Supabase project uses 543xx on the same machine |
+| `shifts.shift_date` set by a trigger | Generated column                                           | Cannot go out of sync with `starts_at`                        |
+| `notification_log` columns as listed | Added `expo_push_token`                                    | A failed receipt has to identify which token to delete        |
+| Documentation only for today's visit | Yesterday's visit is accepted too                          | A note written offline just before midnight must not be lost  |
+| Realtime topics `board:` and `user:` | Also `org:{org}:incidents`                                 | Live updates on the incidents page                            |
+| Four warning types                   | Also `outside_shift` and `not_on_shift`                    | Cheap and useful on the board                                 |
+| —                                    | Nightly `pg_cron` job generates the next 14 days of visits | The demo keeps working after the seeded range                 |
+| Zod or handwritten validators        | Handwritten                                                | A few small checks did not justify a dependency               |
+| Custom drag sensors                  | The library's defaults                                     | They already do what the plan asked (touch delay, keyboard)   |
+
+## Known gaps
+
+- **Not verified end to end**: the native Android build and real push delivery (they need
+  Expo, Firebase and OneSignal accounts), and the CI workflow on GitHub Actions.
+- **Mouse and touch dragging** were checked through the keyboard path and unit tests;
+  the automated browser used during development cannot produce a real pointer drag.
+- **No UI yet** for managing staff, shifts, qualifications, visit plans or new clients,
+  and no dialog for adding an extra visit. The database, RLS and RPCs support them; the
+  seed provides the data.
+- **Offline**: only documentation is queued. Starting or ending a visit and reporting an
+  incident need a connection. The session and drafts are stored unencrypted on the phone.
+- **Edge Function hot reload on Windows**: file changes are not always picked up by the
+  running container. After editing a function, run
+  `docker restart supabase_edge_runtime_kotiohjaus`.
+- Travel time between visits is not modelled; route optimisation, billing, reporting and
+  Kanta integration are out of scope.

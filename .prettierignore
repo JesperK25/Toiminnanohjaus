@@ -1,0 +1,13 @@
+node_modules
+.next
+.expo
+dist
+coverage
+package-lock.json
+**/database.types.ts
+apps/mobile/android
+apps/mobile/ios
+apps/web/public/onesignal
+supabase/.temp
+supabase/.branches
+PLAN.md
