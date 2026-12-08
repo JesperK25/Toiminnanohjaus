@@ -416,7 +416,9 @@ Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes
 ## Known gaps
 
 - **Not verified end to end**: the native Android build and real push delivery (they need
-  Expo, Firebase and OneSignal accounts), and the CI workflow on GitHub Actions.
+  Expo, Firebase and OneSignal accounts). The CI workflow has since passed on GitHub Actions:
+  lint, typecheck, unit and integration tests and the build run on every push to `main`
+  and on pull requests.
 - **Mouse and touch dragging** were checked through the keyboard path and unit tests;
   the automated browser used during development cannot produce a real pointer drag.
 - **No UI yet** for managing staff, shifts, qualifications, visit plans or new clients,
