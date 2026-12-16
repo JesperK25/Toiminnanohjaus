@@ -45,7 +45,7 @@ jobs:
 
       # The CLI is the pinned devDependency (supabase@3.1.0), run through npx.
       - name: Start the local Supabase stack
-        run: npx supabase start --exclude studio,imgproxy,logflare,vector,supavisor,mailpit,storage-api
+        run: npx supabase start --exclude studio,imgproxy,logflare,vector,supavisor,mailpit
 
       - name: Store local Vault secrets and app env
         run: |

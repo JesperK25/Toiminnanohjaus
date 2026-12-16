@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { addDays, formatDateTimeFi, helsinkiDate } from '@kotiohjaus/shared';
 import { ClientDetailsForm } from '@/components/ClientDetailsForm';
 import { ClientNotes } from '@/components/ClientNotes';
+import { ClientRecordLayout } from '@/components/records/ClientRecordLayout';
 import { PageLoading } from '@/components/ui/PageLoading';
+import { requireUuid } from '@/lib/data/client';
 import { fi } from '@/lib/fi';
 import { createSupabaseServer, requireSupervisor } from '@/lib/supabase/server';
 
@@ -42,8 +43,6 @@ interface DocumentationEntry {
   created_at: string;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export default function ClientPage(props: { params: Promise<{ id: string }> }) {
   return (
     <Suspense fallback={<PageLoading />}>
@@ -57,8 +56,7 @@ export default function ClientPage(props: { params: Promise<{ id: string }> }) {
  * both come from RPCs that write the access log in the same transaction.
  */
 async function Client({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  if (!UUID_RE.test(id)) notFound();
+  const id = requireUuid((await params).id);
 
   const supabase = await createSupabaseServer();
   await requireSupervisor(supabase);
@@ -95,21 +93,14 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
   const staffName = new Map((staffRes.data ?? []).map((s) => [s.user_id, s.full_name]));
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-6">
-      <div>
-        <Link
-          href="/clients"
-          prefetch={false}
-          className="text-sm font-medium text-indigo-800 hover:underline"
-        >
-          ← {fi.clients.title}
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">{client.full_name}</h1>
-        <p className="text-sm text-slate-800">
-          {client.street_address}, {client.postal_code} {client.city}
-        </p>
-      </div>
-
+    <ClientRecordLayout
+      client={{
+        id: client.id,
+        fullName: client.full_name,
+        address: `${client.street_address}, ${client.postal_code} ${client.city}`,
+      }}
+      active="basics"
+    >
       <section className="rounded-lg border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-semibold text-slate-950">{fi.clients.details}</h2>
         <ClientDetailsForm
@@ -198,6 +189,6 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </ul>
       </section>
-    </div>
+    </ClientRecordLayout>
   );
 }

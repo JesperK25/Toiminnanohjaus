@@ -1,11 +1,21 @@
-// The client menu: basics, calendar, journal, notes and incident reports.
+// The client menu: basics, calendar, journal, notes, incident reports, care plan,
+// medications, risk assessment and attachments.
 //
 // Every function is a database call that checks access and writes the access log:
 // a supervisor of the organisation, or an employee with a published visit to the client
 // TODAY. Anyone else gets "not found", which these functions turn into null so the screen
 // can say that the client's details show on the day of the visit.
-import { parseCompletedTasks } from '@kotiohjaus/shared';
-import type { IncidentType, VisitStatus } from '@kotiohjaus/shared';
+import { attachmentUrl, parseCompletedTasks } from '@kotiohjaus/shared';
+import type {
+  AttachmentUrl,
+  CarePlan,
+  ClientAttachment,
+  IncidentType,
+  Medication,
+  RiskAssessment,
+  VisitStatus,
+} from '@kotiohjaus/shared';
+import { env } from './env';
 import { supabase } from './supabase';
 import { toClientForVisit } from './visits';
 import type { ClientForVisit, ClientPayload, DocumentationEntry } from './visits';
@@ -172,4 +182,63 @@ export async function loadClientIncidents(clientId: string): Promise<ClientIncid
     resolvedAt: i.resolved_at,
     resolvedByName: i.resolved_by_name,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: care plan, medications, risk assessment, attachments. Read-only here;
+// supervisors edit them in the web app.
+// ---------------------------------------------------------------------------
+
+/** Wrapped, because a client without a plan is not the same as a closed menu. */
+export async function loadClientCarePlan(
+  clientId: string,
+): Promise<{ plan: CarePlan | null } | null> {
+  const { data, error } = await supabase.rpc('get_client_care_plan', { p_client_id: clientId });
+  if (error) {
+    if (isClosed(error.code)) return null;
+    throw error;
+  }
+  return { plan: data as unknown as CarePlan | null };
+}
+
+/** Current medications: regular ones first, then "tarvittaessa". */
+export async function loadClientMedications(clientId: string): Promise<Medication[] | null> {
+  const { data, error } = await supabase.rpc('get_client_medications', { p_client_id: clientId });
+  if (error) {
+    if (isClosed(error.code)) return null;
+    throw error;
+  }
+  return data as unknown as Medication[];
+}
+
+export async function loadClientRisks(
+  clientId: string,
+): Promise<{ assessment: RiskAssessment | null } | null> {
+  const { data, error } = await supabase.rpc('get_client_risks', { p_client_id: clientId });
+  if (error) {
+    if (isClosed(error.code)) return null;
+    throw error;
+  }
+  return { assessment: data as unknown as RiskAssessment | null };
+}
+
+export async function loadClientAttachments(clientId: string): Promise<ClientAttachment[] | null> {
+  const { data, error } = await supabase.rpc('get_client_attachments', { p_client_id: clientId });
+  if (error) {
+    if (isClosed(error.code)) return null;
+    throw error;
+  }
+  return data as unknown as ClientAttachment[];
+}
+
+/**
+ * A link to one attachment, valid for 60 seconds. The attachment-url function checks
+ * access and logs the opening before it signs anything. Throws when refused or offline.
+ */
+export async function openAttachmentUrl(attachmentId: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke<AttachmentUrl>('attachment-url', {
+    body: { attachment_id: attachmentId },
+  });
+  if (error || !data) throw error ?? new Error('attachment-url returned nothing');
+  return attachmentUrl(env.supabaseUrl, data.path);
 }

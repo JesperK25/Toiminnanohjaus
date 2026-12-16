@@ -124,6 +124,11 @@ onwards is unassigned and unpublished.
 - Visit instructions and task lists, optionally applied to all future visits of the plan.
 - Clients (sensitive details behind an access-logged RPC), incidents with live updates,
   and announcements.
+- Client records, one tab each: Hoitosuunnitelma (goals plus need and actions per area;
+  every save is a new version), Lääkkeet (add, or end with a reason; a dose change is a
+  new row), Riskien arviointi (level and measures per risk; a new assessment each time)
+  and Liitetiedostot (upload PDF, JPEG or PNG up to 10 MB, open, archive). Each tab is
+  its own logged read.
 
 **Employee (mobile)**
 
@@ -141,8 +146,10 @@ onwards is unassigned and unpublished.
 - Client menu, from the client's name on the day of the visit: Perustiedot, Kalenteri
   (the client's visits for 30 days and who is coming; "Lista julkaistaan 21.12." while a
   day is not published), Päiväkirja (documentation from 30 days), Muistilaput (add a
-  note) and Poikkeamaraportit (every report about the client from 30 days). Care plan,
-  medications, risk assessment and attachments are listed as coming.
+  note) and Poikkeamaraportit (every report about the client from 30 days); then the
+  care records, read-only: Hoitosuunnitelma, Lääkkeet (regular and "tarvittaessa"),
+  Riskien arviointi (highest risks first, the level written out) and Liitetiedostot
+  (opens the file in the phone's viewer through a one-minute link).
 - Start and end a visit, write documentation with task checkboxes, report an incident.
 - "Toisten hoitajien käynnit": a read-only list of what the rest of the own team is doing
   today, with the time, the status, the colleague and the client's name. Nothing else.
@@ -175,7 +182,8 @@ flowchart LR
     AUTH["Auth<br/>phone OTP"]
     PG[("PostgreSQL<br/>RLS · RPCs · triggers<br/>pg_cron · pg_net · Vault")]
     RT["Realtime<br/>private Broadcast channels"]
-    EF["Edge Functions<br/>publish-list · send-announcement<br/>notify-visit-changed · notify-incident<br/>check-late-visits · check-push-receipts"]
+    EF["Edge Functions<br/>publish-list · send-announcement · attachment-url<br/>notify-visit-changed · notify-incident<br/>check-late-visits · check-push-receipts"]
+    ST[("Storage<br/>private bucket client-attachments")]
   end
 
   EXPO["Expo Push API"]
@@ -191,6 +199,8 @@ flowchart LR
   RT --> M
   PG -- "pg_net + secret key from Vault" --> EF
   EF -- "secret key" --> PG
+  W -- "upload (supervisors)" --> ST
+  EF -- "60 s signed link" --> ST
   EF --> EXPO --> M
   EF --> OS --> W
 ```
@@ -233,8 +243,22 @@ Principles:
   (yesterday to tomorrow; yesterday's visit only for documentation, without the client),
   `get_team_visits`, `get_client_for_visit` and the client menu (`get_client`,
   `get_client_calendar`, `get_client_journal`, `get_client_notes`,
-  `get_client_incidents`), and each call writes the access log, also when the same list
-  is refreshed.
+  `get_client_incidents`, `get_client_care_plan`, `get_client_medications`,
+  `get_client_risks`, `get_client_attachments`), and each call writes the access log,
+  also when the same list is refreshed. Supervisors' reads of these are logged the same
+  way.
+- **Care records are never edited in place**: `care_plans`, `medications`,
+  `risk_assessments` and `client_attachments` have no direct read or write path. Only
+  a supervisor of the client's organisation writes, through RPCs. Care plans and risk
+  assessments are append-only versions; a medication can only be ended once and an
+  attachment only archived once, enforced by triggers for every role including the
+  service role. **The demo medications are fictional and not medical guidance.**
+- **Attachments**: files are in a private bucket at `<client_id>/<attachment_id>`. A
+  storage policy lets a supervisor of that client's organisation upload there and
+  nobody read, overwrite or delete. `add_client_attachment` takes the type and size from
+  storage, not from the browser. Opening a file goes through the `attachment-url`
+  function: it calls `open_client_attachment` as the user (access check plus an
+  `open_attachment` log row) and only then signs a link that works for 60 seconds.
 - **Notes are never edited**: `client_notes` has no direct read or write path; notes are
   added with `add_client_note`, and a trigger rejects every change except a supervisor
   archiving a note once, for every role including the service role.
@@ -275,21 +299,21 @@ scripts/               cross-platform Node scripts (env files, Vault secrets, ty
 
 Run from the repository root. They all work on Windows, macOS and Linux.
 
-| Command                        | What it does                                                                   |
-| ------------------------------ | ------------------------------------------------------------------------------ |
-| `npm run dev:web`              | Supervisor web app on <http://localhost:3000>                                  |
-| `npm run dev:mobile`           | Expo dev server for the mobile app (development build)                         |
-| `npm run dev:mobile:go`        | Expo dev server for trying the mobile app in Expo Go                           |
-| `npm run env:lan`              | Point the mobile app at this computer's local network address                  |
-| `npm run db:start` / `db:stop` | Start or stop the local Supabase stack, including any part Docker left stopped |
-| `npm run db:reset`             | Recreate the database from migrations and seed, then store the Vault secrets   |
-| `npm run db:types`             | Regenerate TypeScript types from the local schema                              |
-| `npm run env:local`            | Create the local `.env` files                                                  |
-| `npm run mock:push`            | Mock Expo / OneSignal server that prints every push                            |
-| `npm run lint` / `typecheck`   | ESLint and TypeScript for every workspace                                      |
-| `npm run test:unit`            | Shared, web and mobile unit tests                                              |
-| `npm run test:integration`     | Integration tests (needs the local stack)                                      |
-| `npm test`                     | Unit tests, then integration tests                                             |
+| Command                        | What it does                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `npm run dev:web`              | Supervisor web app on <http://localhost:3000>                                                           |
+| `npm run dev:mobile`           | Expo dev server for the mobile app (development build)                                                  |
+| `npm run dev:mobile:go`        | Expo dev server for trying the mobile app in Expo Go                                                    |
+| `npm run env:lan`              | Point the mobile app at this computer's local network address                                           |
+| `npm run db:start` / `db:stop` | Start or stop the local Supabase stack, including any part Docker left stopped                          |
+| `npm run db:reset`             | Recreate the database from migrations and seed, store the Vault secrets and upload the demo attachments |
+| `npm run db:types`             | Regenerate TypeScript types from the local schema                                                       |
+| `npm run env:local`            | Create the local `.env` files                                                                           |
+| `npm run mock:push`            | Mock Expo / OneSignal server that prints every push                                                     |
+| `npm run lint` / `typecheck`   | ESLint and TypeScript for every workspace                                                               |
+| `npm run test:unit`            | Shared, web and mobile unit tests                                                                       |
+| `npm run test:integration`     | Integration tests (needs the local stack)                                                               |
+| `npm test`                     | Unit tests, then integration tests                                                                      |
 
 Studio for the local database is at <http://127.0.0.1:55323>.
 
@@ -328,6 +352,11 @@ DEFINER` function pins an empty `search_path`.
 - The client menu: who may open it (not tomorrow, not with a cancelled visit, not another
   organisation), one log row per read, the calendar's 30 days and published-day names,
   the 30-day journal and incidents, and notes that can only be added and archived.
+- Care records: the same access rules and one log row per read for each of the four
+  sections, writes by supervisors of the organisation only, validation, new versions
+  instead of edits, triggers that stop changes and deletes, storage upload rules (role,
+  organisation, path, file type), no direct download for anyone, and `attachment-url`
+  over HTTP (signed link and log row, 404 without a visit today, 401 without a user).
 
 "Time travel" in tests is done with data (a visit dated yesterday), never by mocking the
 clock. The tests create fixture visits on today's and future lists and remove or cancel
@@ -463,9 +492,11 @@ Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes
 - **No UI yet** for managing staff, shifts, qualifications, visit plans or new clients,
   and no dialog for adding an extra visit. The database, RLS and RPCs support them; the
   seed provides the data.
-- **Client menu, phase 2**: care plan, medications, risk assessment and attachments are
-  listed as coming. They need their own tables, logged reads and editing views for
-  supervisors; attachments also need file storage, which is switched off locally.
+- **Care records**: the web shows the latest care plan and risk assessment; earlier
+  versions are kept in the database but there is no history view yet. If registering an
+  upload fails, the file stays in the bucket without a row (supervisors cannot delete
+  from storage); it is never listed or opened. Medications are a list for reading, not a
+  medication administration record.
 - **Realtime cold start**: right after the Realtime service has started, the first
   subscriber can miss a change made in the first moments. The board still cannot overwrite
   anything by mistake: every move carries a version, and a conflict reloads the board.

@@ -350,6 +350,133 @@ insert into public.client_notes (
    'Vesikatko maanantaina klo 8-12, tuo pullovettä mukana.', now() - interval '20 days',
    now() - interval '18 days', '30000000-0000-4000-a000-000000000002');
 
+-- ---------------------------------------------------------------------------
+-- Hoitosuunnitelmat (fictional). Helmi has two versions, so the history shows.
+-- ---------------------------------------------------------------------------
+insert into public.care_plans (org_id, client_id, version, goals, sections, review_date, created_by, created_at) values
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001', 1,
+   'Helmi asuu kotona turvallisesti ja hoitaa diabetestaan ohjatusti.',
+   '[{"area": "medication", "need": "Tyypin 1 diabetes, insuliinihoito.", "actions": "Verensokeri mitataan ennen insuliinia."},
+     {"area": "nutrition", "need": "Syö säännöllisesti.", "actions": "Varmistetaan aamupala."}]',
+   null, '30000000-0000-4000-a000-000000000002', now() - interval '70 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001', 2,
+   'Helmi asuu kotona turvallisesti. Verensokeri pysyy tavoitealueella, ja hän ulkoilee päivittäin.',
+   '[{"area": "daily_living", "need": "Tarvitsee apua sukkien pukemisessa ja suihkussa.", "actions": "Avustetaan aamulla pukeutumisessa. Suihku keskiviikkoisin iltakäynnillä."},
+     {"area": "nutrition", "need": "Ruokahalu vaihtelee, paino laskenut 2 kg kolmessa kuukaudessa.", "actions": "Varmistetaan, että aamupala syödään. Punnitus maanantaisin, tulos kirjaukseen."},
+     {"area": "mobility", "need": "Liikkuu sisällä itsenäisesti, ulkona kepin kanssa.", "actions": "Lyhyt ulkoilu kuivalla säällä iltapäiväkäynnillä."},
+     {"area": "medication", "need": "Tyypin 1 diabetes, insuliinihoito. Tabletit annosjakelussa.", "actions": "Verensokeri mitataan ennen insuliinia ja arvo kirjataan. Insuliini lääkelistan mukaan."},
+     {"area": "health", "need": "Huimausta aamuisin.", "actions": "Noustaan rauhassa istumaan ennen seisomista. Verenpaine mitataan maanantaisin."},
+     {"area": "social", "need": "Tytär käy viikonloppuisin ja hoitaa lääkärikäynnit.", "actions": "Muutoksista kerrotaan tyttärelle Helmin luvalla."}]',
+   private.today() + 45, '30000000-0000-4000-a000-000000000002', now() - interval '12 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000002', 1,
+   'Veikko pärjää kotona ja saa ohjeet selvästi, vaikka kuulo on heikentynyt.',
+   '[{"area": "daily_living", "need": "Peseytyy itse, tarvitsee apua selän pesussa.", "actions": "Suihkuapu perjantaisin."},
+     {"area": "medication", "need": "Verenohennus- ja nesteenpoistolääkitys.", "actions": "Lääkkeet annosjakelusta aamulla ja illalla. Nilkkojen turvotus seurataan."},
+     {"area": "social", "need": "Kuulo heikentynyt, kuulolaite käytössä.", "actions": "Puhutaan kasvotusten ja selkeästi. Kuulolaitteen paristot tarkistetaan maanantaisin."}]',
+   private.today() + 60, '30000000-0000-4000-a000-000000000001', now() - interval '30 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000003', 1,
+   'Aune liikkuu kotona turvallisesti kaatumatta.',
+   '[{"area": "mobility", "need": "Liikkuu rollaattorilla, kaatumisriski.", "actions": "Rollaattori aina käden ulottuvilla. Kulkureitit pidetään vapaina."},
+     {"area": "daily_living", "need": "Tarvitsee apua kylvyssä.", "actions": "Kylpyapu tiistaisin, liukuesteet käytössä."}]',
+   private.today() + 20, '30000000-0000-4000-a000-000000000002', now() - interval '25 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000009', 1,
+   'Sirkan diabetes pysyy hoitotasapainossa.',
+   '[{"area": "medication", "need": "Tyypin 2 diabetes, insuliini ja tabletit.", "actions": "Verensokeri mitataan aamulla, insuliini lääkelistan mukaan."}]',
+   null, '30000000-0000-4000-a000-000000000001', now() - interval '40 days'),
+  ('10000000-0000-4000-a000-000000000002', '50000000-0000-4000-a000-000000000101', 1,
+   'Organisaation B hoitosuunnitelma.',
+   '[{"area": "health", "need": "Organisaation B salainen tarve.", "actions": "Organisaation B toimet."}]',
+   null, '30000000-0000-4000-a000-000000000101', now() - interval '5 days');
+
+-- ---------------------------------------------------------------------------
+-- Lääkkeet. FICTIONAL demo data for fictional clients, not medical guidance.
+-- ---------------------------------------------------------------------------
+insert into public.medications (
+  org_id, client_id, name, strength, dose, times, as_needed, purpose, instructions,
+  started_on, created_by, created_at) values
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001',
+   'Insuliini glargiini', '100 yks/ml', '18 yksikköä ihon alle', '{evening}', false,
+   'Diabetes (perusinsuliini)', 'Mittaa verensokeri ennen pistosta.',
+   private.today() - 200, '30000000-0000-4000-a000-000000000002', now() - interval '200 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001',
+   'Insuliini aspart', '100 yks/ml', 'Aterian yhteydessä annostaulukon mukaan', '{morning,noon,evening}', false,
+   'Diabetes (ateriainsuliini)', 'Annostaulukko on jääkaapin ovessa.',
+   private.today() - 200, '30000000-0000-4000-a000-000000000002', now() - interval '200 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001',
+   'Levotyroksiini', '50 mikrog', '1 tabletti', '{morning}', false,
+   'Kilpirauhasen vajaatoiminta', 'Tyhjään vatsaan, puoli tuntia ennen aamupalaa.',
+   private.today() - 400, '30000000-0000-4000-a000-000000000002', now() - interval '400 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001',
+   'Parasetamoli', '500 mg', '1–2 tablettia, enintään 6 tablettia vuorokaudessa', '{}', true,
+   'Kipu', 'Kirjaa annettu määrä ja kellonaika.',
+   private.today() - 90, '30000000-0000-4000-a000-000000000002', now() - interval '90 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000002',
+   'Apiksabaani', '5 mg', '1 tabletti', '{morning,evening}', false,
+   'Eteisvärinä (verenohennus)', 'Ei saa jäädä väliin. Kaatuessa yhteys esihenkilöön.',
+   private.today() - 300, '30000000-0000-4000-a000-000000000001', now() - interval '300 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000002',
+   'Furosemidi', '40 mg', '1 tabletti', '{morning}', false,
+   'Turvotus', 'Seuraa nilkkojen turvotusta.',
+   private.today() - 120, '30000000-0000-4000-a000-000000000001', now() - interval '120 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000003',
+   'D-vitamiini', '20 mikrog', '1 tabletti', '{morning}', false,
+   'Luuston terveys', null,
+   private.today() - 365, '30000000-0000-4000-a000-000000000002', now() - interval '365 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000003',
+   'Parasetamoli', '500 mg', '1 tabletti, enintään 4 tablettia vuorokaudessa', '{}', true,
+   'Kipu', 'Kirjaa annettu määrä ja kellonaika.',
+   private.today() - 60, '30000000-0000-4000-a000-000000000002', now() - interval '60 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000009',
+   'Metformiini', '500 mg', '1 tabletti', '{morning,evening}', false,
+   'Tyypin 2 diabetes', 'Ruoan kanssa.',
+   private.today() - 500, '30000000-0000-4000-a000-000000000001', now() - interval '500 days'),
+  ('10000000-0000-4000-a000-000000000002', '50000000-0000-4000-a000-000000000101',
+   'Organisaation B lääke', '1 mg', '1 tabletti', '{morning}', false,
+   null, null,
+   private.today() - 10, '30000000-0000-4000-a000-000000000101', now() - interval '10 days');
+
+-- An ended course: no longer on the list, kept for the record.
+insert into public.medications (
+  org_id, client_id, name, strength, dose, times, as_needed, purpose, started_on,
+  created_by, created_at, ended_at, ended_by, end_reason) values
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001',
+   'Kefaleksiini', '500 mg', '1 kapseli', '{morning,noon,evening}', false,
+   'Virtsatieinfektio', private.today() - 20, '30000000-0000-4000-a000-000000000002',
+   now() - interval '20 days', now() - interval '13 days',
+   '30000000-0000-4000-a000-000000000002', 'Kuuri päättyi.');
+
+-- ---------------------------------------------------------------------------
+-- Riskien arvioinnit (fictional). Helmi has two, so the history shows.
+-- ---------------------------------------------------------------------------
+insert into public.risk_assessments (org_id, client_id, version, items, summary, next_review, assessed_by, created_at) values
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001', 1,
+   '[{"category": "medication", "level": "high", "measures": "Verensokeri ennen jokaista insuliinia."},
+     {"category": "falls", "level": "low", "measures": ""}]',
+   null, null, '30000000-0000-4000-a000-000000000002', now() - interval '60 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001', 2,
+   '[{"category": "medication", "level": "high", "measures": "Insuliinihoito: verensokeri ennen jokaista pistosta. Matalan sokerin ensiapu (mehu) jääkaapissa."},
+     {"category": "falls", "level": "medium", "measures": "Aamuhuimaus. Noustaan istumaan ennen seisomista, kynnysmatot poistettu."},
+     {"category": "nutrition", "level": "medium", "measures": "Paino laskussa. Punnitus viikoittain, välipala iltakäynnillä."},
+     {"category": "home_safety", "level": "low", "measures": "Liesivahti asennettu, palovaroitin testattu."}]',
+   'Suurin riski on matala verensokeri aamuisin. Arvioidaan uudelleen, kun paino on vakaa.',
+   private.today() + 30, '30000000-0000-4000-a000-000000000002', now() - interval '12 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000002', 1,
+   '[{"category": "falls", "level": "high", "measures": "Verenohennuslääkitys: kaatuessa aina yhteys esihenkilöön. Turvaranneke käytössä."},
+     {"category": "medication", "level": "medium", "measures": "Lääkkeet annosjakelusta, otto varmistetaan."}]',
+   null, private.today() + 60, '30000000-0000-4000-a000-000000000001', now() - interval '30 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000003', 1,
+   '[{"category": "falls", "level": "high", "measures": "Rollaattori aina käden ulottuvilla, yövalo päällä, liukuesteet kylpyhuoneessa."}]',
+   'Kaatumisriski on suuri.', private.today() + 20, '30000000-0000-4000-a000-000000000002', now() - interval '25 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000004', 1,
+   '[{"category": "cognition", "level": "high", "measures": "Muistisairaus. Lääkkeet lukitussa kaapissa, ulko-ovessa hälytin."}]',
+   null, private.today() + 14, '30000000-0000-4000-a000-000000000002', now() - interval '8 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000006', 1,
+   '[{"category": "staff_safety", "level": "medium", "measures": "Koira pihalla. Kulje sivuovesta ja pyydä pitämään koira sisällä käynnin ajan."}]',
+   null, null, '30000000-0000-4000-a000-000000000002', now() - interval '50 days'),
+  ('10000000-0000-4000-a000-000000000002', '50000000-0000-4000-a000-000000000101', 1,
+   '[{"category": "infection", "level": "high", "measures": "Organisaation B salainen toimenpide."}]',
+   null, null, '30000000-0000-4000-a000-000000000101', now() - interval '5 days');
+
 insert into public.announcements (org_id, team_id, created_by, body, created_at) values
   ('10000000-0000-4000-a000-000000000001', '20000000-0000-4000-a000-000000000001', '30000000-0000-4000-a000-000000000002',
    'Muistutus: tiimipalaveri perjantaina klo 13 toimistolla.', now() - interval '1 day'),

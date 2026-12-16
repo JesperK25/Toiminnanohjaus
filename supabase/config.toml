@@ -50,8 +50,13 @@ api_url = "http://127.0.0.1"
 [local_smtp]
 enabled = false
 
-# No file storage in the MVP.
+# Client attachments (PDF, JPEG, PNG). The private bucket `client-attachments` and its
+# policies are created in a migration, so they work on a hosted project too.
 [storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[storage.image_transformation]
 enabled = false
 
 [auth]
@@ -129,6 +134,9 @@ deno_version = 2
 verify_jwt = true
 
 [functions.send-announcement]
+verify_jwt = true
+
+[functions.attachment-url]
 verify_jwt = true
 
 # Called by database triggers and pg_cron with the secret key in the `apikey` header.
