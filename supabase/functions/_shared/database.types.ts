@@ -508,6 +508,12 @@ isOneToOne: false
 "get_client_for_visit":
 { Args: { "p_visit_id": string }; Returns: Json
                            },
+"get_my_day":
+{ Args: { "p_date": string }; Returns: Json
+                           },
+"get_my_visit":
+{ Args: { "p_visit_id": string }; Returns: Json
+                           },
 "get_team_visits":
 { Args: Record<PropertyKey, never>; Returns: {
               "assignee_id": string,"assignee_name": string,"client_name": string,"duration_min": number,"sort_order": number,"status": Database["public"]['Enums']["visit_status"],"visit_id": string,"window_end": string,"window_start": string
