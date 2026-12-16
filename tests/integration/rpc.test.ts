@@ -618,6 +618,49 @@ describe('7. sensitive reads are logged', () => {
     expect(employeeRead.data).toEqual([]);
   });
 
+  const actionCount = async (user: string, visitId: string, action: string) => {
+    const { count } = await admin()
+      .from('access_log')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', user)
+      .eq('visit_id', visitId)
+      .eq('action', action);
+    return count ?? 0;
+  };
+
+  it('the day list logs a row per visit on every load', async () => {
+    const v = await createVisit({ clientId: CLIENT.aune, assignedTo: 'elina' });
+    for (let i = 0; i < 2; i++) {
+      const { error } = await as('elina').rpc('get_my_day', { p_date: today() });
+      expect(error).toBeNull();
+    }
+    expect(await actionCount(userId('elina'), v.id, 'view_visit_list')).toBe(2);
+  });
+
+  it('opening a visit is logged', async () => {
+    const v = await createVisit({ clientId: CLIENT.aune, assignedTo: 'elina' });
+    const { error } = await as('elina').rpc('get_my_visit', { p_visit_id: v.id });
+    expect(error).toBeNull();
+    expect(await actionCount(userId('elina'), v.id, 'view_visit')).toBe(1);
+  });
+
+  it("the team list logs every colleague's visit it shows", async () => {
+    const juhos = await createVisit({ clientId: CLIENT.veikko, assignedTo: 'juho' });
+    const { data, error } = await as('elina').rpc('get_team_visits');
+    expect(error).toBeNull();
+    expect((data ?? []).map((r) => r.visit_id)).toContain(juhos.id);
+    expect(await actionCount(userId('elina'), juhos.id, 'view_team_list')).toBe(1);
+  });
+
+  it('refused reads log nothing', async () => {
+    const juhos = await createVisit({ clientId: CLIENT.helmi, assignedTo: 'juho' });
+    const view = await as('elina').rpc('get_my_visit', { p_visit_id: juhos.id });
+    const later = await as('elina').rpc('get_my_day', { p_date: daysFromToday(2) });
+    expect(view.error?.code).toBe('KO403');
+    expect(later.error?.code).toBe('KO422');
+    expect(await actionCount(userId('elina'), juhos.id, 'view_visit')).toBe(0);
+  });
+
   async function getVisitOrg() {
     const { data } = await admin().from('clients').select('org_id').eq('id', CLIENT.helmi).single();
     return data!;
