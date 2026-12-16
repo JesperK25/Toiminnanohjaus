@@ -59,6 +59,64 @@ isOneToOne: false
       referencedColumns: ["org_id","id"]
     }
                   ]
+                },"care_plans": {
+                  Row: {
+                    "client_id": string,"created_at": string,"created_by": string,"goals": string,"id": string,"org_id": string,"review_date": string | null,"sections": NonNullable<Json>,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"created_by": string,"goals": string,"id"?: string,"org_id": string,"review_date"?: string | null,"sections": NonNullable<Json>,"version": number
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"created_by"?: string,"goals"?: string,"id"?: string,"org_id"?: string,"review_date"?: string | null,"sections"?: NonNullable<Json>,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "care_plans_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "care_plans_org_id_created_by_fkey"
+      columns: ["org_id","created_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    }
+                  ]
+                },"client_attachments": {
+                  Row: {
+                    "archived_at": string | null,"archived_by": string | null,"client_id": string,"created_at": string,"file_name": string,"id": string,"mime_type": string,"org_id": string,"size_bytes": number,"title": string,"uploaded_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"archived_by"?: string | null,"client_id": string,"created_at"?: string,"file_name": string,"id": string,"mime_type": string,"org_id": string,"size_bytes": number,"title": string,"uploaded_by": string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"archived_by"?: string | null,"client_id"?: string,"created_at"?: string,"file_name"?: string,"id"?: string,"mime_type"?: string,"org_id"?: string,"size_bytes"?: number,"title"?: string,"uploaded_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_attachments_org_id_archived_by_fkey"
+      columns: ["org_id","archived_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "client_attachments_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "client_attachments_org_id_uploaded_by_fkey"
+      columns: ["org_id","uploaded_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    }
+                  ]
                 },"client_details": {
                   Row: {
                     "access_instructions": string | null,"client_id": string,"important_notes": string | null,"org_id": string,"phone": string | null,"updated_at": string,"updated_by": string | null
@@ -259,6 +317,38 @@ isOneToOne: false
       referencedColumns: ["org_id","id"]
     }
                   ]
+                },"medications": {
+                  Row: {
+                    "as_needed": boolean,"client_id": string,"created_at": string,"created_by": string,"dose": string,"end_reason": string | null,"ended_at": string | null,"ended_by": string | null,"id": string,"instructions": string | null,"name": string,"org_id": string,"purpose": string | null,"started_on": string,"strength": string | null,"times": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "as_needed"?: boolean,"client_id": string,"created_at"?: string,"created_by": string,"dose": string,"end_reason"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"instructions"?: string | null,"name": string,"org_id": string,"purpose"?: string | null,"started_on": string,"strength"?: string | null,"times"?: (string)[]
+                  }
+                  Update: {
+                    "as_needed"?: boolean,"client_id"?: string,"created_at"?: string,"created_by"?: string,"dose"?: string,"end_reason"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"instructions"?: string | null,"name"?: string,"org_id"?: string,"purpose"?: string | null,"started_on"?: string,"strength"?: string | null,"times"?: (string)[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "medications_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "medications_org_id_created_by_fkey"
+      columns: ["org_id","created_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "medications_org_id_ended_by_fkey"
+      columns: ["org_id","ended_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    }
+                  ]
                 },"notification_log": {
                   Row: {
                     "channel": Database["public"]['Enums']["notification_channel"],"created_at": string,"error": string | null,"expo_push_token": string | null,"id": string,"kind": string,"receipt_checked_at": string | null,"ref_id": string | null,"status": Database["public"]['Enums']["notification_status"],"ticket_id": string | null,"user_id": string | null
@@ -319,6 +409,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"risk_assessments": {
+                  Row: {
+                    "assessed_by": string,"client_id": string,"created_at": string,"id": string,"items": NonNullable<Json>,"next_review": string | null,"org_id": string,"summary": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assessed_by": string,"client_id": string,"created_at"?: string,"id"?: string,"items": NonNullable<Json>,"next_review"?: string | null,"org_id": string,"summary"?: string | null,"version": number
+                  }
+                  Update: {
+                    "assessed_by"?: string,"client_id"?: string,"created_at"?: string,"id"?: string,"items"?: NonNullable<Json>,"next_review"?: string | null,"org_id"?: string,"summary"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "risk_assessments_org_id_assessed_by_fkey"
+      columns: ["org_id","assessed_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "risk_assessments_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
     }
                   ]
                 },"shifts": {
@@ -463,11 +579,20 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "add_client_note":
+            "add_client_attachment":
+{ Args: { "p_attachment_id": string,"p_client_id": string,"p_file_name": string,"p_title": string }; Returns: string
+                           },
+"add_client_note":
 { Args: { "p_body": string,"p_client_id": string }; Returns: string
                            },
 "add_documentation":
 { Args: { "p_body": string,"p_client_created_at"?: string,"p_completed_tasks"?: Json,"p_corrects_id"?: string,"p_id": string,"p_visit_id": string }; Returns: string
+                           },
+"add_medication":
+{ Args: { "p_as_needed"?: boolean,"p_client_id": string,"p_dose": string,"p_instructions"?: string,"p_name": string,"p_purpose"?: string,"p_started_on"?: string,"p_strength"?: string,"p_times"?: (string)[] }; Returns: string
+                           },
+"archive_client_attachment":
+{ Args: { "p_attachment_id": string }; Returns: undefined
                            },
 "archive_client_note":
 { Args: { "p_note_id": string }; Returns: undefined
@@ -534,13 +659,22 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"end_medication":
+{ Args: { "p_medication_id": string,"p_reason": string }; Returns: undefined
+                           },
 "generate_visits":
 { Args: { "p_from": string,"p_team_id"?: string,"p_to": string }; Returns: number
                            },
 "get_client":
 { Args: { "p_client_id": string }; Returns: Json
                            },
+"get_client_attachments":
+{ Args: { "p_client_id": string }; Returns: Json
+                           },
 "get_client_calendar":
+{ Args: { "p_client_id": string }; Returns: Json
+                           },
+"get_client_care_plan":
 { Args: { "p_client_id": string }; Returns: Json
                            },
 "get_client_documentation":
@@ -555,7 +689,13 @@ isOneToOne: false
 "get_client_journal":
 { Args: { "p_client_id": string }; Returns: Json
                            },
+"get_client_medications":
+{ Args: { "p_client_id": string }; Returns: Json
+                           },
 "get_client_notes":
+{ Args: { "p_client_id": string }; Returns: Json
+                           },
+"get_client_risks":
 { Args: { "p_client_id": string }; Returns: Json
                            },
 "get_my_day":
@@ -574,6 +714,9 @@ isOneToOne: false
               "org_id": string,"team_id": string,"visit_id": string,"window_end": string
             }[]
                            },
+"open_client_attachment":
+{ Args: { "p_attachment_id": string }; Returns: Json
+                           },
 "publish_list":
 { Args: { "p_team_id": string,"p_visit_date": string }; Returns: Json
                            },
@@ -582,6 +725,12 @@ isOneToOne: false
                            },
 "report_incident":
 { Args: { "p_message"?: string,"p_type": Database["public"]['Enums']["incident_type"],"p_visit_id": string }; Returns: string
+                           },
+"save_care_plan":
+{ Args: { "p_client_id": string,"p_goals": string,"p_review_date"?: string,"p_sections": Json }; Returns: Json
+                           },
+"save_risk_assessment":
+{ Args: { "p_client_id": string,"p_items": Json,"p_next_review"?: string,"p_summary"?: string }; Returns: Json
                            },
 "transition_visit":
 { Args: { "p_expected_version": number,"p_reason"?: string,"p_to_status": Database["public"]['Enums']["visit_status"],"p_visit_id": string }; Returns: {

@@ -1,5 +1,6 @@
 // `npm run db:start` and the end of `npm run db:reset`: start the local Supabase stack,
-// make sure every container of it runs, and store the Vault secrets.
+// make sure every container of it runs, store the Vault secrets and upload the demo
+// attachments (seed.sql cannot upload files).
 //
 // Why not plain `supabase start`: after a reboot, Docker Desktop restarts most of the
 // stack by itself (restart policy "unless-stopped"), but not the Edge Functions container
@@ -56,6 +57,7 @@ try {
   }
 
   execSync('node scripts/setup-local-secrets.mjs', { cwd: repoRoot, stdio: 'inherit' });
+  execSync('node scripts/seed-attachments.mjs', { cwd: repoRoot, stdio: 'inherit' });
 } catch (err) {
   // `supabase start` and the secrets script print their own errors.
   if (err && typeof err === 'object' && 'stderr' in err && err.stderr) {
