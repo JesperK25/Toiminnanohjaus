@@ -15,7 +15,7 @@ drag-and-drop board, and employees work through their list on a phone.
 | **Supervisor web app**  | Next.js 16 (App Router), drag-and-drop board with `@dnd-kit/react`, OneSignal web push             |
 | **Employee mobile app** | Expo SDK 58 (React Native 0.88), Expo Router, Expo push, offline outbox                            |
 | **Backend**             | Supabase: Postgres with row level security, RPCs, Realtime Broadcast, Edge Functions, `pg_cron`    |
-| **Tests**               | Jest: 48 shared, 16 web, 37 mobile unit tests and 126 integration tests against a real local stack |
+| **Tests**               | Jest: 48 shared, 16 web, 53 mobile unit tests and 144 integration tests against a real local stack |
 
 The UI is in Finnish. Code, comments and this README are in English. The original design
 document is [PLAN.md](PLAN.md).
@@ -133,8 +133,16 @@ onwards is unassigned and unpublished.
   between today and tomorrow. Tomorrow's published list shows the client's name and
   address and the visit instructions, so the employee can prepare. Phone, access
   instructions, important notes and documentation unlock on the day.
-- Visit screen: time window, client, address (opens the maps app), instructions, important
-  notes, access instructions and the last seven days of documentation.
+- Visit screen: a coloured header with the client, day, time window and status; started,
+  duration and ended; "Kaikki tehtävät tehty!" or how many tasks are done; important
+  notes; the client's notes ("muistilaput"); address (opens the maps app), phone,
+  access and the visit instructions with ticked tasks. Start, end and document stay at
+  the bottom of the screen.
+- Client menu, from the client's name on the day of the visit: Perustiedot, Kalenteri
+  (the client's visits for 30 days and who is coming; "Lista julkaistaan 21.12." while a
+  day is not published), Päiväkirja (documentation from 30 days), Muistilaput (add a
+  note) and Poikkeamaraportit (every report about the client from 30 days). Care plan,
+  medications, risk assessment and attachments are listed as coming.
 - Start and end a visit, write documentation with task checkboxes, report an incident.
 - "Toisten hoitajien käynnit": a read-only list of what the rest of the own team is doing
   today, with the time, the status, the colleague and the client's name. Nothing else.
@@ -216,11 +224,20 @@ Principles:
   the client's **name** for colleagues' visits in the own team today, so the team can
   coordinate. It comes from one function with a fixed set of columns. The address, phone,
   instructions, notes and documentation stay with the visit's own assignee.
+- **Client menu**: opens only for a supervisor of the organisation or for an employee with
+  a published visit to the client today. Within it an employee sees, by decision, the
+  client's visits for 30 days with the nurse's name on published days, documentation and
+  incident reports from 30 days, and the notes.
 - **Every employee read is logged**: the `visits` and `clients` tables are readable by
   supervisors only. Employees go through `get_my_day` (today or tomorrow), `get_my_visit`
   (yesterday to tomorrow; yesterday's visit only for documentation, without the client),
-  `get_team_visits` and `get_client_for_visit`, and each call writes the access log, also
-  when the same list is refreshed.
+  `get_team_visits`, `get_client_for_visit` and the client menu (`get_client`,
+  `get_client_calendar`, `get_client_journal`, `get_client_notes`,
+  `get_client_incidents`), and each call writes the access log, also when the same list
+  is refreshed.
+- **Notes are never edited**: `client_notes` has no direct read or write path; notes are
+  added with `add_client_note`, and a trigger rejects every change except a supervisor
+  archiving a note once, for every role including the service role.
 - **Append-only records**: `documentation` and `access_log` reject `UPDATE`, `DELETE`
   and `TRUNCATE` through a trigger, for every role including the service role.
   Corrections are new rows that point at the original.
@@ -308,6 +325,9 @@ DEFINER` function pins an empty `search_path`.
 - Realtime: who may join which private channel.
 - The team list: it shows a colleague's visit with the client's name and nothing more,
   only for the own team, today and a published list, and the tables behind it stay closed.
+- The client menu: who may open it (not tomorrow, not with a cancelled visit, not another
+  organisation), one log row per read, the calendar's 30 days and published-day names,
+  the 30-day journal and incidents, and notes that can only be added and archived.
 
 "Time travel" in tests is done with data (a visit dated yesterday), never by mocking the
 clock. The tests create fixture visits on today's and future lists and remove or cancel
@@ -413,22 +433,24 @@ Reaching the local Supabase stack from a device:
 
 Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes:
 
-| Plan                                          | Implemented                                                | Why                                                            |
-| --------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
-| Supabase CLI 3.0.0, Next 16.4.5               | CLI 3.1.0, Next 16.4.6                                     | Newer patch releases were out                                  |
-| Node 26                                       | Node 24                                                    | Matches the development machine; Expo supports both            |
-| Default Supabase ports                        | Ports 553xx                                                | Another local Supabase project uses 543xx on the same machine  |
-| `shifts.shift_date` set by a trigger          | Generated column                                           | Cannot go out of sync with `starts_at`                         |
-| `notification_log` columns as listed          | Added `expo_push_token`                                    | A failed receipt has to identify which token to delete         |
-| Documentation only for today's visit          | Yesterday's visit is accepted too                          | A note written offline just before midnight must not be lost   |
-| Realtime topics `board:` and `user:`          | Also `org:{org}:incidents`                                 | Live updates on the incidents page                             |
-| Four warning types                            | Also `outside_shift` and `not_on_shift`                    | Cheap and useful on the board                                  |
-| —                                             | Nightly `pg_cron` job generates the next 14 days of visits | The demo keeps working after the seeded range                  |
-| Zod or handwritten validators                 | Handwritten                                                | A few small checks did not justify a dependency                |
-| Custom drag sensors                           | The library's defaults                                     | They already do what the plan asked (touch delay, keyboard)    |
-| Employees see only their own visits           | Plus a read-only team list with the client's name only     | Added after the first version so a team can coordinate         |
-| Client data only on the day                   | Name, address and instructions from the day before         | Employees prepare for tomorrow; details still wait for the day |
-| Employees read visits and clients through RLS | Through logged RPCs only                                   | Every read of client data is in the access log                 |
+| Plan                                          | Implemented                                               | Why                                                            |
+| --------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------- |
+| Supabase CLI 3.0.0, Next 16.4.5               | CLI 3.1.0, Next 16.4.6                                    | Newer patch releases were out                                  |
+| Node 26                                       | Node 24                                                   | Matches the development machine; Expo supports both            |
+| Default Supabase ports                        | Ports 553xx                                               | Another local Supabase project uses 543xx on the same machine  |
+| `shifts.shift_date` set by a trigger          | Generated column                                          | Cannot go out of sync with `starts_at`                         |
+| `notification_log` columns as listed          | Added `expo_push_token`                                   | A failed receipt has to identify which token to delete         |
+| Documentation only for today's visit          | Yesterday's visit is accepted too                         | A note written offline just before midnight must not be lost   |
+| Realtime topics `board:` and `user:`          | Also `org:{org}:incidents`                                | Live updates on the incidents page                             |
+| Four warning types                            | Also `outside_shift` and `not_on_shift`                   | Cheap and useful on the board                                  |
+| —                                             | Nightly `pg_cron` job generates the coming visits         | The demo keeps working after the seeded range                  |
+| Zod or handwritten validators                 | Handwritten                                               | A few small checks did not justify a dependency                |
+| Custom drag sensors                           | The library's defaults                                    | They already do what the plan asked (touch delay, keyboard)    |
+| Employees see only their own visits           | Plus a read-only team list with the client's name only    | Added after the first version so a team can coordinate         |
+| Client data only on the day                   | Name, address and instructions from the day before        | Employees prepare for tomorrow; details still wait for the day |
+| Employees read visits and clients through RLS | Through logged RPCs only                                  | Every read of client data is in the access log                 |
+| Documentation (7 days) on the visit screen    | A client menu with journal, calendar, notes and incidents | The visit screen stays short; history is one tap away          |
+| Nightly job generates 14 days ahead           | 31 days ahead                                             | The client calendar shows a month                              |
 
 ## Known gaps
 
@@ -441,6 +463,9 @@ Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes
 - **No UI yet** for managing staff, shifts, qualifications, visit plans or new clients,
   and no dialog for adding an extra visit. The database, RLS and RPCs support them; the
   seed provides the data.
+- **Client menu, phase 2**: care plan, medications, risk assessment and attachments are
+  listed as coming. They need their own tables, logged reads and editing views for
+  supervisors; attachments also need file storage, which is switched off locally.
 - **Realtime cold start**: right after the Realtime service has started, the first
   subscriber can miss a change made in the first moments. The board still cannot overwrite
   anything by mistake: every move carries a version, and a conflict reloads the board.

@@ -167,7 +167,25 @@ export const fi = {
     logAction: {
       view_client: 'Avasi asiakkaan tiedot',
       view_documentation: 'Luki kirjauksia',
+      view_visit_list: 'Näki käynnin päivälistalla',
+      view_visit: 'Avasi käynnin',
+      view_team_list: 'Näki tiimilistalla',
+      view_client_calendar: 'Avasi asiakkaan kalenterin',
+      view_client_notes: 'Luki muistilaput',
+      view_incidents: 'Luki poikkeamaraportit',
     } as Record<string, string>,
+    notes: 'Muistilaput',
+    notesIntro:
+      'Lyhyet huomiot, jotka näkyvät asiakkaan luona käyville hoitajille. Lappua ei voi muokata; poista vanhentunut.',
+    noNotes: 'Ei muistilappuja.',
+    notePlaceholder: 'Uusi muistilappu',
+    noteAdd: 'Lisää muistilappu',
+    noteAdded: 'Muistilappu lisätty.',
+    noteEmpty: 'Kirjoita muistilapun teksti.',
+    noteTooLong: 'Muistilappu on liian pitkä (enintään 500 merkkiä).',
+    noteArchive: 'Poista näkyvistä',
+    noteArchiveConfirm: 'Poistetaanko muistilappu näkyvistä? Sitä ei voi palauttaa.',
+    noteArchived: 'Muistilappu poistettu näkyvistä.',
   },
 
   incidents: {

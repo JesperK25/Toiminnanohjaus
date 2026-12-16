@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { addDays, formatDateTimeFi, helsinkiDate } from '@kotiohjaus/shared';
 import { ClientDetailsForm } from '@/components/ClientDetailsForm';
+import { ClientNotes } from '@/components/ClientNotes';
 import { PageLoading } from '@/components/ui/PageLoading';
 import { fi } from '@/lib/fi';
 import { createSupabaseServer, requireSupervisor } from '@/lib/supabase/server';
@@ -24,6 +25,13 @@ interface ClientPayload {
     access_instructions: string | null;
     important_notes: string | null;
   };
+}
+
+interface ClientNote {
+  id: string;
+  body: string;
+  author_name: string;
+  created_at: string;
 }
 
 interface DocumentationEntry {
@@ -56,8 +64,9 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
   await requireSupervisor(supabase);
 
   const today = helsinkiDate();
-  const [clientRes, docsRes, plansRes, logRes, staffRes] = await Promise.all([
+  const [clientRes, notesRes, docsRes, plansRes, logRes, staffRes] = await Promise.all([
     supabase.rpc('get_client', { p_client_id: id }),
+    supabase.rpc('get_client_notes', { p_client_id: id }),
     supabase.rpc('get_client_documentation', {
       p_client_id: id,
       p_from: addDays(today, -7),
@@ -82,6 +91,7 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
 
   const { client, details } = clientRes.data as unknown as ClientPayload;
   const documentation = (docsRes.data ?? []) as unknown as DocumentationEntry[];
+  const notes = (notesRes.data ?? []) as unknown as ClientNote[];
   const staffName = new Map((staffRes.data ?? []).map((s) => [s.user_id, s.full_name]));
 
   return (
@@ -109,6 +119,20 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
             accessInstructions: details.access_instructions ?? '',
             importantNotes: details.important_notes ?? '',
           }}
+        />
+      </section>
+
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <h2 className="text-lg font-semibold text-slate-950">{fi.clients.notes}</h2>
+        <p className="mt-1 text-sm text-slate-700">{fi.clients.notesIntro}</p>
+        <ClientNotes
+          clientId={client.id}
+          notes={notes.map((n) => ({
+            id: n.id,
+            body: n.body,
+            authorName: n.author_name,
+            createdAt: formatDateTimeFi(n.created_at),
+          }))}
         />
       </section>
 

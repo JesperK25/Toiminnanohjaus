@@ -34,6 +34,7 @@ const ALL_TABLES = [
   'organizations',
   ...TABLES_WITH_ORG,
   'client_details',
+  'client_notes',
   'documentation',
   'push_tokens',
   'notification_log',
@@ -666,7 +667,9 @@ describe('12. anon and role checks', () => {
       p_team_id: TEAM_EAST,
       p_visit_date: today(),
     });
-    const getClient = await e.rpc('get_client', { p_client_id: CLIENT.helmi });
+    // get_client also serves employees, but only on the day of their own visit: Timo
+    // (Läntinen tiimi) never visits Helmi. The client menu tests cover the rest.
+    const getClient = await as('timo').rpc('get_client', { p_client_id: CLIENT.helmi });
     const details = await e.rpc('upsert_client_details', {
       p_client_id: CLIENT.helmi,
       p_phone: 'x',

@@ -79,6 +79,38 @@ isOneToOne: false
       referencedColumns: ["org_id","id"]
     }
                   ]
+                },"client_notes": {
+                  Row: {
+                    "archived_at": string | null,"archived_by": string | null,"author_id": string,"body": string,"client_id": string,"created_at": string,"id": string,"org_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"archived_by"?: string | null,"author_id": string,"body": string,"client_id": string,"created_at"?: string,"id"?: string,"org_id": string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"archived_by"?: string | null,"author_id"?: string,"body"?: string,"client_id"?: string,"created_at"?: string,"id"?: string,"org_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_notes_org_id_archived_by_fkey"
+      columns: ["org_id","archived_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "client_notes_org_id_author_id_fkey"
+      columns: ["org_id","author_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    },{
+      foreignKeyName: "client_notes_org_id_client_id_fkey"
+      columns: ["org_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
                 },"client_visit_plans": {
                   Row: {
                     "client_id": string,"created_at": string,"default_instructions": string | null,"duration_min": number,"id": string,"is_active": boolean,"org_id": string,"required_qualification_id": string | null,"tasks": NonNullable<Json>,"valid_from": string,"valid_to": string | null,"weekdays": (number)[],"window_end": string,"window_start": string
@@ -431,8 +463,14 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "add_documentation":
+            "add_client_note":
+{ Args: { "p_body": string,"p_client_id": string }; Returns: string
+                           },
+"add_documentation":
 { Args: { "p_body": string,"p_client_created_at"?: string,"p_completed_tasks"?: Json,"p_corrects_id"?: string,"p_id": string,"p_visit_id": string }; Returns: string
+                           },
+"archive_client_note":
+{ Args: { "p_note_id": string }; Returns: undefined
                            },
 "assign_visit":
 { Args: { "p_assignee": string,"p_expected_version": number,"p_target_index": number,"p_visit_id": string }; Returns: {
@@ -502,11 +540,23 @@ isOneToOne: false
 "get_client":
 { Args: { "p_client_id": string }; Returns: Json
                            },
+"get_client_calendar":
+{ Args: { "p_client_id": string }; Returns: Json
+                           },
 "get_client_documentation":
 { Args: { "p_client_id": string,"p_from": string,"p_to": string }; Returns: Json
                            },
 "get_client_for_visit":
 { Args: { "p_visit_id": string }; Returns: Json
+                           },
+"get_client_incidents":
+{ Args: { "p_client_id": string }; Returns: Json
+                           },
+"get_client_journal":
+{ Args: { "p_client_id": string }; Returns: Json
+                           },
+"get_client_notes":
+{ Args: { "p_client_id": string }; Returns: Json
                            },
 "get_my_day":
 { Args: { "p_date": string }; Returns: Json

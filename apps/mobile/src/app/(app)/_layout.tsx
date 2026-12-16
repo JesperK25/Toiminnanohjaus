@@ -46,6 +46,12 @@ export default function AppLayout() {
       <Stack.Screen name="visit/[id]/index" options={{ title: fi.visit.title }} />
       <Stack.Screen name="visit/[id]/document" options={{ title: fi.document.title }} />
       <Stack.Screen name="visit/[id]/incident" options={{ title: fi.incident.title }} />
+      <Stack.Screen name="client/[id]/index" options={{ title: fi.client.title }} />
+      <Stack.Screen name="client/[id]/basics" options={{ title: fi.client.menu.basics }} />
+      <Stack.Screen name="client/[id]/calendar" options={{ title: fi.client.menu.calendar }} />
+      <Stack.Screen name="client/[id]/journal" options={{ title: fi.client.menu.journal }} />
+      <Stack.Screen name="client/[id]/notes" options={{ title: fi.client.menu.notes }} />
+      <Stack.Screen name="client/[id]/incidents" options={{ title: fi.client.menu.incidents }} />
       <Stack.Screen name="team" options={{ title: fi.team.title }} />
       <Stack.Screen name="announcements" options={{ title: fi.announcements.title }} />
     </Stack>
