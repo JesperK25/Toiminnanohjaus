@@ -208,6 +208,38 @@ export async function transitionVisit(visit: Visit, to: 'in_progress' | 'done'):
   return toVisit(data);
 }
 
+export interface ShiftTimes {
+  startsAt: string;
+  endsAt: string;
+}
+
+/**
+ * The employee's own shift on a day, or null when there is none. Shifts hold no client
+ * data, so this reads the table directly (RLS: own rows only) and logs nothing.
+ */
+export async function loadShift(userId: string, date: string): Promise<ShiftTimes | null> {
+  const { data, error } = await supabase
+    .from('shifts')
+    .select('starts_at, ends_at')
+    .eq('user_id', userId)
+    .eq('shift_date', date)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { startsAt: data.starts_at, endsAt: data.ends_at } : null;
+}
+
+/** The name of the employee's team (RLS: teams of the own organisation). */
+export async function loadTeamName(teamId: string | null): Promise<string | null> {
+  if (!teamId) return null;
+  const { data, error } = await supabase
+    .from('teams')
+    .select('name')
+    .eq('id', teamId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.name ?? null;
+}
+
 /**
  * Colleagues' visits in the employee's own team today (published list only).
  * The database returns a narrow set of columns: time, status, the colleague's name and

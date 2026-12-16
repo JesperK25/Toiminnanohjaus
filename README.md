@@ -15,7 +15,7 @@ drag-and-drop board, and employees work through their list on a phone.
 | **Supervisor web app**  | Next.js 16 (App Router), drag-and-drop board with `@dnd-kit/react`, OneSignal web push             |
 | **Employee mobile app** | Expo SDK 58 (React Native 0.88), Expo Router, Expo push, offline outbox                            |
 | **Backend**             | Supabase: Postgres with row level security, RPCs, Realtime Broadcast, Edge Functions, `pg_cron`    |
-| **Tests**               | Jest: 48 shared, 16 web, 20 mobile unit tests and 126 integration tests against a real local stack |
+| **Tests**               | Jest: 48 shared, 16 web, 37 mobile unit tests and 126 integration tests against a real local stack |
 
 The UI is in Finnish. Code, comments and this README are in English. The original design
 document is [PLAN.md](PLAN.md).
@@ -127,10 +127,12 @@ onwards is unassigned and unpublished.
 
 **Employee (mobile)**
 
-- Today's published list in the supervisor's order, with pull-to-refresh and live updates.
-  Tomorrow's published list shows the client's name and address and the visit
-  instructions, so the employee can prepare. Phone, access instructions, important notes
-  and documentation unlock on the day.
+- "Minun päiväni": a summary of the day at the top (date, team, shift, visits done, and
+  reported versus planned time, plus the next visit or "all visits done"), then the visits
+  as cards in the supervisor's order, with pull-to-refresh and live updates. Arrows move
+  between today and tomorrow. Tomorrow's published list shows the client's name and
+  address and the visit instructions, so the employee can prepare. Phone, access
+  instructions, important notes and documentation unlock on the day.
 - Visit screen: time window, client, address (opens the maps app), instructions, important
   notes, access instructions and the last seven days of documentation.
 - Start and end a visit, write documentation with task checkboxes, report an incident.

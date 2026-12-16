@@ -109,6 +109,41 @@ export function formatDateFi(date: string): string {
   return `${weekday} ${Number(m[3])}.${Number(m[2])}.${m[1]}`;
 }
 
+const WEEKDAY_NAMES_FI = [
+  'maanantai',
+  'tiistai',
+  'keskiviikko',
+  'torstai',
+  'perjantai',
+  'lauantai',
+  'sunnuntai',
+] as const;
+
+// Partitive, as used after a day number: '16. joulukuuta'.
+const MONTH_NAMES_FI = [
+  'tammikuuta',
+  'helmikuuta',
+  'maaliskuuta',
+  'huhtikuuta',
+  'toukokuuta',
+  'kesäkuuta',
+  'heinäkuuta',
+  'elokuuta',
+  'syyskuuta',
+  'lokakuuta',
+  'marraskuuta',
+  'joulukuuta',
+] as const;
+
+/** Long Finnish form of a calendar day, e.g. 'keskiviikko 16. joulukuuta'. */
+export function formatLongDateFi(date: string): string {
+  const m = DATE_RE.exec(date);
+  if (!m || !isValidDateString(date)) throw new Error(`Invalid date: ${date}`);
+  const weekday = WEEKDAY_NAMES_FI[isoWeekday(date) - 1];
+  const month = MONTH_NAMES_FI[Number(m[2]) - 1];
+  return `${weekday} ${Number(m[3])}. ${month}`;
+}
+
 /** Finnish display form of an instant, e.g. '10.11.2026 klo 08:30'. */
 export function formatDateTimeFi(instant: Instant): string {
   const p = localParts(instant);

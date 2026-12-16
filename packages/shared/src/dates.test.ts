@@ -2,6 +2,7 @@ import {
   addDays,
   formatDateFi,
   formatDateTimeFi,
+  formatLongDateFi,
   helsinkiDate,
   helsinkiLocalToInstant,
   helsinkiTime,
@@ -50,6 +51,10 @@ describe('Helsinki dates', () => {
     expect(isoWeekday('2026-11-10')).toBe(2); // Tuesday
     expect(isoWeekday('2026-11-15')).toBe(7); // Sunday
     expect(formatDateFi('2026-11-10')).toBe('ti 10.11.2026');
+    expect(formatLongDateFi('2026-12-16')).toBe('keskiviikko 16. joulukuuta');
+    expect(formatLongDateFi('2027-01-03')).toBe('sunnuntai 3. tammikuuta');
+    expect(formatLongDateFi('2027-07-05')).toBe('maanantai 5. heinäkuuta');
+    expect(() => formatLongDateFi('2026-02-30')).toThrow();
     expect(formatDateTimeFi('2026-11-10T06:05:00Z')).toBe('10.11.2026 klo 08:05');
   });
 

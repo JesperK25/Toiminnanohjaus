@@ -1,40 +1,49 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { addDays, formatDateFi, helsinkiDate, helsinkiTimeRange } from '@kotiohjaus/shared';
-import { Button, Card, Notice, StatusBadge, colors, styles } from '@/components/ui';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, Text, View } from 'react-native';
+import { addDays, helsinkiDate } from '@kotiohjaus/shared';
+import { DayHeader, DayStatus } from '@/components/DayHeader';
+import { DayVisitCard } from '@/components/DayVisitCard';
+import { Button, Notice, styles } from '@/components/ui';
+import { summarizeDay } from '@/lib/daySummary';
 import { fi } from '@/lib/fi';
 import { outbox, useOutboxItems } from '@/lib/outbox';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
-import { loadDay } from '@/lib/visits';
-import type { DayList, Visit } from '@/lib/visits';
-
-type DayChoice = 'today' | 'tomorrow';
+import { loadDay, loadShift, loadTeamName } from '@/lib/visits';
+import type { DayList, ShiftTimes, Visit } from '@/lib/visits';
 
 /**
- * The employee's list for today (or tomorrow), in the order the supervisor set, with the
- * client's name and address. Every load is written to the access log by the database.
- * Phone, access instructions, notes and documentation unlock on the day of the visit.
+ * "Minun päiväni": the employee's day. A summary at the top (the day, team, shift and how
+ * the visits are going) and the visits as cards, in the order the supervisor set.
+ *
+ * The day list comes from get_my_day, which writes the access log on every load. The
+ * client's name and address show today and tomorrow; phone, access instructions, notes
+ * and documentation unlock on the day of the visit, on the visit screen.
  */
-export default function VisitListScreen() {
+export default function MyDayScreen() {
   const router = useRouter();
   const { staff, signOut } = useSession();
   const { waiting, failed } = useOutboxItems();
-  const [choice, setChoice] = useState<DayChoice>('today');
+  const [isToday, setIsToday] = useState(true);
   const [day, setDay] = useState<DayList | null>(null);
+  const [shift, setShift] = useState<ShiftTimes | null | undefined>(undefined);
+  const [teamName, setTeamName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const userId = staff?.userId ?? '';
+  const teamId = staff?.teamId ?? null;
   const today = helsinkiDate();
-  const date = choice === 'today' ? today : addDays(today, 1);
+  const date = isToday ? today : addDays(today, 1);
 
   const refresh = useCallback(async () => {
     if (!userId) return;
     try {
-      setDay(await loadDay(date));
+      const [nextDay, nextShift] = await Promise.all([loadDay(date), loadShift(userId, date)]);
+      setDay(nextDay);
+      setShift(nextShift);
       setError(null);
     } catch {
       setError(fi.networkError);
@@ -47,6 +56,20 @@ export default function VisitListScreen() {
       void refresh();
     }, [refresh]),
   );
+
+  useEffect(() => {
+    let active = true;
+    loadTeamName(teamId)
+      .then((name) => {
+        if (active) setTeamName(name);
+      })
+      .catch(() => {
+        // The team name is decoration; the day works without it.
+      });
+    return () => {
+      active = false;
+    };
+  }, [teamId]);
 
   // Realtime: the database nudges user:{uid} when a visit changes or a list is published.
   useEffect(() => {
@@ -71,39 +94,30 @@ export default function VisitListScreen() {
     };
   }, [userId, refresh]);
 
+  function showDay(nextIsToday: boolean) {
+    if (nextIsToday === isToday) return;
+    setDay(null);
+    setShift(undefined);
+    setIsToday(nextIsToday);
+  }
+
   async function onPullToRefresh() {
     setRefreshing(true);
     await Promise.all([refresh(), outbox.flush()]);
     setRefreshing(false);
   }
 
-  const visits = day?.visits ?? [];
-  const isToday = choice === 'today';
+  const visits = useMemo(() => day?.visits ?? [], [day]);
+  const summary = useMemo(() => (day ? summarizeDay(visits) : null), [day, visits]);
+  const firstName = staff?.fullName.split(' ')[0] ?? null;
 
-  const renderVisit = ({ item }: { item: Visit }) => {
-    const client = day?.clients[item.clientId];
-    return (
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push(`/visit/${item.id}`)}
-        style={({ pressed }) => [pressed && { opacity: 0.85 }]}
-      >
-        <Card style={item.status === 'cancelled' ? { opacity: 0.6 } : undefined}>
-          <View style={local.row}>
-            <Text style={local.time}>{helsinkiTimeRange(item.windowStart, item.windowEnd)}</Text>
-            <Text style={styles.muted}>{fi.list.minutes(item.durationMin)}</Text>
-          </View>
-          <Text style={local.client}>{client ? client.fullName : fi.list.futureVisit}</Text>
-          {client && (
-            <Text style={styles.muted}>
-              {client.streetAddress}, {client.postalCode} {client.city}
-            </Text>
-          )}
-          <StatusBadge status={item.status} />
-        </Card>
-      </Pressable>
-    );
-  };
+  const renderVisit = ({ item }: { item: Visit }) => (
+    <DayVisitCard
+      visit={item}
+      client={day?.clients[item.clientId]}
+      onPress={() => router.push(`/visit/${item.id}`)}
+    />
+  );
 
   return (
     <FlatList
@@ -115,31 +129,17 @@ export default function VisitListScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onPullToRefresh} />}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
-          <Text style={styles.body}>{fi.list.greeting(staff?.fullName.split(' ')[0] ?? '')}</Text>
-
-          <View style={local.row} accessibilityRole="tablist">
-            {(['today', 'tomorrow'] as const).map((option) => (
-              <Pressable
-                key={option}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: choice === option }}
-                onPress={() => {
-                  setDay(null);
-                  setChoice(option);
-                }}
-                style={[local.tab, choice === option && local.tabSelected]}
-              >
-                <Text style={[local.tabText, choice === option && { color: colors.onPrimary }]}>
-                  {fi.list[option]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            {formatDateFi(date)}
-            {day ? ` · ${fi.list.count(visits.length)}` : ''}
-          </Text>
+          <DayHeader
+            isToday={isToday}
+            date={date}
+            firstName={firstName}
+            teamName={teamName}
+            shift={shift}
+            summary={summary}
+            onShowToday={() => showDay(true)}
+            onShowTomorrow={() => showDay(false)}
+          />
+          <DayStatus summary={summary} isToday={isToday} />
 
           {failed.length > 0 && (
             <View style={{ gap: 8 }}>
@@ -192,21 +192,3 @@ export default function VisitListScreen() {
     />
   );
 }
-
-const local = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  time: { fontSize: 17, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
-  client: { fontSize: 18, fontWeight: '600', color: colors.text },
-  tab: {
-    flex: 1,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  tabSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tabText: { fontSize: 16, fontWeight: '600', color: colors.text },
-});
