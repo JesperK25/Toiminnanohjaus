@@ -10,17 +10,18 @@
 --     every call (a refresh of the same list is logged again):
 --
 --       get_my_day(date)          own day list, today or tomorrow    'view_visit_list', a row per visit
---       get_my_visit(id)          one own visit with its instructions 'view_visit'
+--       get_my_visit(id)          one own visit, yesterday..tomorrow  'view_visit'
 --       get_team_visits()         colleagues' visits today            'view_team_list', a row per visit
 --       get_client_for_visit(id)  unchanged                           'view_client', 'view_documentation'
 --
 --   * The SELECT policies on `visits` and `clients` are for supervisors only. Supervisors
 --     keep reading the board directly; their sensitive reads were already logged.
 --
---   * Need-to-know is widened by one day on purpose. Tomorrow's published list shows the
---     client's name and address and the visit instructions, so the employee can prepare.
---     Phone, access instructions, important notes and documentation still unlock on the
---     day of the visit, through get_client_for_visit().
+--   * Need-to-know is widened by one day on purpose, and only forwards. Tomorrow's
+--     published list shows the client's name and address and the visit instructions, so
+--     the employee can prepare. Phone, access instructions, important notes and
+--     documentation still unlock on the day of the visit, through get_client_for_visit().
+--     Once the day is over the client is no longer shown, as before this migration.
 
 -- ---------------------------------------------------------------------------
 -- New actions in the access log
@@ -114,12 +115,14 @@ begin
      and private.is_published(v.team_id, v.visit_date);
 
   -- With no visit of their own the employee still needs to tell "nothing for you" from
-  -- "not published yet".
+  -- "not published yet". Only the employee's own team counts: another team's list being
+  -- published says nothing about theirs.
   select jsonb_array_length(v_visits) > 0
          or exists (
            select 1
              from public.list_publications p
             where p.org_id = me.org_id
+              and p.team_id = me.team_id
               and p.visit_date = p_date)
     into v_published;
 
@@ -131,11 +134,12 @@ $$;
 -- get_my_visit: one of the employee's own visits, from yesterday to tomorrow
 -- ---------------------------------------------------------------------------
 -- Returns { visit: visit row, client: {id, full_name, street_address, postal_code, city}
--- or null for a cancelled visit }.
+-- or null }.
 --
 -- Yesterday is included because documentation for yesterday's visit is still accepted
 -- (a note written offline just before midnight), and the documentation screen shows the
--- visit it belongs to.
+-- visit it belongs to. That screen needs the visit, not the client: for yesterday's visit
+-- `client` is null, like for a cancelled one. The client is shown today and tomorrow only.
 create function public.get_my_visit(p_visit_id uuid)
 returns jsonb
 language plpgsql
@@ -162,7 +166,7 @@ begin
   return jsonb_build_object(
     'visit', to_jsonb(v),
     'client', case
-      when v.status = 'cancelled' then null
+      when v.status = 'cancelled' or v.visit_date < private.today() then null
       else (
         select jsonb_build_object(
                  'id', c.id,

@@ -264,6 +264,22 @@ describe('2-3. employees read their own visits only through the day list and the
     expect(after.visits.map((v) => v.id)).toContain(visit.id);
   });
 
+  it("another team's publication does not count as the employee's own", async () => {
+    // Juho (Itäinen tiimi) has nothing published for tomorrow; only the other team publishes.
+    await unpublish(TEAM_EAST, tomorrow);
+    await publish(TEAM_WEST, tomorrow);
+    try {
+      const before = await day('juho', tomorrow);
+      expect(before.visits).toEqual([]);
+      expect(before.published).toBe(false);
+
+      await publish(TEAM_EAST, tomorrow);
+      expect((await day('juho', tomorrow)).published).toBe(true);
+    } finally {
+      await unpublish(TEAM_EAST, tomorrow);
+    }
+  });
+
   it("another employee's visits and unassigned visits are never on the list", async () => {
     const own = await createVisit({ clientId: CLIENT.aune, assignedTo: 'elina' });
     const juhos = await createVisit({ clientId: CLIENT.veikko, assignedTo: 'juho' });
@@ -394,6 +410,26 @@ describe('4. need-to-know: name and address today and tomorrow, details only on 
     const own = await as('elina').rpc('get_my_visit', { p_visit_id: cancelled.id });
     expect(own.error).toBeNull();
     expect((own.data as { client: unknown }).client).toBeNull();
+  });
+
+  it("yesterday's visit opens for documentation, but without its client", async () => {
+    const visit = await createVisit({
+      clientId: CLIENT.reino,
+      teamId: TEAM_WEST,
+      date: daysFromToday(-1),
+      assignedTo: 'elina',
+      status: 'done',
+    });
+
+    const own = await as('elina').rpc('get_my_visit', { p_visit_id: visit.id });
+    expect(own.error).toBeNull();
+    expect((own.data as { visit: { id: string } }).visit.id).toBe(visit.id);
+    expect((own.data as { client: unknown }).client).toBeNull();
+
+    // Once the day is over, nothing about the client is returned.
+    const everything = JSON.stringify(own.data);
+    expect(everything).not.toContain('Reino Ahonen');
+    expect(everything).not.toContain('Satamakatu');
   });
 
   it('sensitive details and documentation have no direct read path, even for supervisors', async () => {

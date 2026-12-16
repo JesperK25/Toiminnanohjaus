@@ -143,7 +143,10 @@ export default function VisitScreen() {
 
       {message && <Notice tone="error">{message}</Notice>}
       {visit.status === 'cancelled' && <Notice tone="warning">{fi.visit.cancelledNote}</Notice>}
-      {!client && visit.status !== 'cancelled' && <Notice>{fi.visit.futureNote}</Notice>}
+      {/* Only a future visit has details still to come; yesterday's visit shows none. */}
+      {!client && visit.status !== 'cancelled' && visit.visitDate > helsinkiDate() && (
+        <Notice>{fi.visit.futureNote}</Notice>
+      )}
 
       {visit.status === 'planned' && client && (
         <Button

@@ -15,7 +15,7 @@ drag-and-drop board, and employees work through their list on a phone.
 | **Supervisor web app**  | Next.js 16 (App Router), drag-and-drop board with `@dnd-kit/react`, OneSignal web push             |
 | **Employee mobile app** | Expo SDK 58 (React Native 0.88), Expo Router, Expo push, offline outbox                            |
 | **Backend**             | Supabase: Postgres with row level security, RPCs, Realtime Broadcast, Edge Functions, `pg_cron`    |
-| **Tests**               | Jest: 48 shared, 16 web, 20 mobile unit tests and 124 integration tests against a real local stack |
+| **Tests**               | Jest: 48 shared, 16 web, 20 mobile unit tests and 126 integration tests against a real local stack |
 
 The UI is in Finnish. Code, comments and this README are in English. The original design
 document is [PLAN.md](PLAN.md).
@@ -207,14 +207,16 @@ Principles:
 - **Need-to-know**: an employee sees a client only through a published visit that is
   assigned to them. The name, address and visit instructions show from the day before,
   so the employee can prepare; phone, access instructions, important notes and
-  documentation unlock on the day. One deliberate, narrow exception: the team list shows
+  documentation unlock on the day. After the day the client is no longer shown.
+  One deliberate, narrow exception: the team list shows
   the client's **name** for colleagues' visits in the own team today, so the team can
   coordinate. It comes from one function with a fixed set of columns. The address, phone,
   instructions, notes and documentation stay with the visit's own assignee.
 - **Every employee read is logged**: the `visits` and `clients` tables are readable by
   supervisors only. Employees go through `get_my_day` (today or tomorrow), `get_my_visit`
-  (yesterday to tomorrow), `get_team_visits` and `get_client_for_visit`, and each call
-  writes the access log, also when the same list is refreshed.
+  (yesterday to tomorrow; yesterday's visit only for documentation, without the client),
+  `get_team_visits` and `get_client_for_visit`, and each call writes the access log, also
+  when the same list is refreshed.
 - **Append-only records**: `documentation` and `access_log` reject `UPDATE`, `DELETE`
   and `TRUNCATE` through a trigger, for every role including the service role.
   Corrections are new rows that point at the original.
