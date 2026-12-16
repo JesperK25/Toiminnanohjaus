@@ -25,6 +25,17 @@ export const colors = {
   infoText: '#075985',
 } as const;
 
+/** The coloured header panels (day and visit): indigo with soft sky-blue shapes. */
+export const heroColors = {
+  background: '#3f3cbb',
+  shapeA: '#38bdf8',
+  shapeB: '#818cf8',
+  text: '#ffffff',
+  soft: '#e0e7ff',
+  button: 'rgba(255, 255, 255, 0.18)',
+  tile: 'rgba(255, 255, 255, 0.14)',
+} as const;
+
 type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 interface ButtonProps {

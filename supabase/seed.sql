@@ -220,8 +220,9 @@ select s.org_id, s.user_id,
 --   * today's evening visits: left unassigned (drag them on the board)
 --   * tomorrow onwards: unassigned and unpublished ("copy previous week" has data to copy)
 -- ---------------------------------------------------------------------------
-select private.generate_visits_for_org('10000000-0000-4000-a000-000000000001', private.today() - 8, private.today() + 14, null);
-select private.generate_visits_for_org('10000000-0000-4000-a000-000000000002', private.today() - 8, private.today() + 14, null);
+-- A month ahead, like the nightly job, so the client calendar has something to show.
+select private.generate_visits_for_org('10000000-0000-4000-a000-000000000001', private.today() - 8, private.today() + 31, null);
+select private.generate_visits_for_org('10000000-0000-4000-a000-000000000002', private.today() - 8, private.today() + 31, null);
 
 do $seed$
 declare
@@ -310,6 +311,44 @@ select v.org_id, v.id, v.assigned_to, 'no_answer', 'Asiakas ei avaa ovea, puheli
    and v.assigned_to is not null
  order by v.window_start
  limit 1;
+
+-- An older, resolved incident for Helmi Saarinen, so the client menu has a history.
+insert into public.incidents (
+  org_id, visit_id, reported_by, type, message, created_at, resolved_at, resolved_by)
+select v.org_id, v.id, v.assigned_to, 'need_help',
+       'Asiakas huimasi aamulla, istutettu ja verensokeri mitattu (5,8). Omainen tietää.',
+       v.window_start + interval '20 minutes',
+       v.window_start + interval '2 hours',
+       '30000000-0000-4000-a000-000000000002'
+  from public.visits v
+ where v.client_id = '50000000-0000-4000-a000-000000000001'
+   and v.plan_id = '60000000-0000-4000-a000-000000000001'
+   and v.visit_date = private.today() - 5
+   and v.assigned_to is not null;
+
+-- ---------------------------------------------------------------------------
+-- Muistilaput: short notes about clients (fictional)
+-- ---------------------------------------------------------------------------
+insert into public.client_notes (org_id, client_id, author_id, body, created_at) values
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001', '30000000-0000-4000-a000-000000000003',
+   'Palovaroitin ja turvaranneke testattu, molemmat toimivat.', now() - interval '2 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001', '30000000-0000-4000-a000-000000000004',
+   'Insuliinikynän neulat vähissä. Apteekkitilaus tehty, toimitus torstaina.', now() - interval '6 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001', '30000000-0000-4000-a000-000000000002',
+   'Tytär hoitaa lääkärikäynnit ja on tavoitettavissa iltaisin.', now() - interval '30 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000002', '30000000-0000-4000-a000-000000000004',
+   'Kuulolaitteen paristot vaihdettu. Varaparistot keittiön laatikossa.', now() - interval '3 days'),
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000003', '30000000-0000-4000-a000-000000000005',
+   'Rollaattorin jarru jäykkä, asiasta kerrottu omaiselle.', now() - interval '1 day'),
+  ('10000000-0000-4000-a000-000000000002', '50000000-0000-4000-a000-000000000101', '30000000-0000-4000-a000-000000000102',
+   'Organisaation B muistilappu.', now() - interval '1 day');
+
+-- An archived note: out of date, so it is no longer shown.
+insert into public.client_notes (
+  org_id, client_id, author_id, body, created_at, archived_at, archived_by) values
+  ('10000000-0000-4000-a000-000000000001', '50000000-0000-4000-a000-000000000001', '30000000-0000-4000-a000-000000000005',
+   'Vesikatko maanantaina klo 8-12, tuo pullovettä mukana.', now() - interval '20 days',
+   now() - interval '18 days', '30000000-0000-4000-a000-000000000002');
 
 insert into public.announcements (org_id, team_id, created_by, body, created_at) values
   ('10000000-0000-4000-a000-000000000001', '20000000-0000-4000-a000-000000000001', '30000000-0000-4000-a000-000000000002',

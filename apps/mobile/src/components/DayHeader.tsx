@@ -2,20 +2,11 @@
 // are going. Kotiohjaus' own look: an indigo panel with soft sky-blue shapes.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatLongDateFi, helsinkiTime, helsinkiTimeRange } from '@kotiohjaus/shared';
-import { colors } from '@/components/ui';
+import { colors, heroColors as hero } from '@/components/ui';
 import { formatDurationFi } from '@/lib/daySummary';
 import type { DaySummary } from '@/lib/daySummary';
 import { fi } from '@/lib/fi';
 import type { ShiftTimes } from '@/lib/visits';
-
-const hero = {
-  background: '#3f3cbb',
-  shapeA: '#38bdf8',
-  shapeB: '#818cf8',
-  text: '#ffffff',
-  soft: '#e0e7ff',
-  button: 'rgba(255, 255, 255, 0.18)',
-} as const;
 
 interface ArrowProps {
   direction: 'back' | 'forward';

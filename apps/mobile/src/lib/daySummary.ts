@@ -79,6 +79,22 @@ export function formatDurationFi(totalMin: number): string {
   return `${hours} h ${mins} min`;
 }
 
+export interface TaskProgress {
+  done: number;
+  total: number;
+  allDone: boolean;
+}
+
+/** How many of a visit's tasks are ticked. Ids that are not on the task list do not count. */
+export function taskProgress(
+  tasks: readonly { id: string }[],
+  completedIds: readonly string[],
+): TaskProgress {
+  const ticked = new Set(completedIds);
+  const done = tasks.filter((t) => ticked.has(t.id)).length;
+  return { done, total: tasks.length, allDone: tasks.length > 0 && done === tasks.length };
+}
+
 /** Up to two initials for an avatar: 'Helmi Saarinen' -> 'HS'. */
 export function initials(name: string): string {
   const parts = name

@@ -518,19 +518,19 @@ describe('7. sensitive reads are logged', () => {
     const result = data as {
       client: { full_name: string; street_address: string };
       details: { access_instructions: string | null };
-      documentation: unknown[];
     };
     expect(result.client.full_name).toBe('Paavo Hiltunen');
     expect(result.details.access_instructions).toBe('Soita ennen tuloa.');
-    expect(Array.isArray(result.documentation)).toBe(true);
+    // Documentation moved to the client menu (get_client_journal), which logs it there.
+    expect(Object.keys(result).sort()).toEqual(['client', 'details']);
 
-    expect(await logCount(userId('elina'), CLIENT.paavo)).toBe(before + 2);
+    expect(await logCount(userId('elina'), CLIENT.paavo)).toBe(before + 1);
     const { data: rows } = await admin()
       .from('access_log')
       .select('action, visit_id, org_id')
       .eq('user_id', userId('elina'))
       .eq('visit_id', v.id);
-    expect(rows!.map((r) => r.action).sort()).toEqual(['view_client', 'view_documentation']);
+    expect(rows!.map((r) => r.action)).toEqual(['view_client']);
   });
 
   it("is refused for someone else's visit, a past visit or a cancelled visit - and logs nothing", async () => {

@@ -45,12 +45,12 @@ export interface DocumentationEntry {
   createdAt: string;
 }
 
+/** The client with the sensitive details; available on the day of the visit only. */
 export interface ClientForVisit {
   client: ClientSummary;
   phone: string | null;
   accessInstructions: string | null;
   importantNotes: string | null;
-  documentation: DocumentationEntry[];
 }
 
 export function toVisit(row: VisitRow): Visit {
@@ -79,7 +79,7 @@ export interface DayList {
   published: boolean;
 }
 
-interface ClientSummaryPayload {
+export interface ClientSummaryPayload {
   id: string;
   full_name: string;
   street_address: string;
@@ -87,7 +87,7 @@ interface ClientSummaryPayload {
   city: string;
 }
 
-function toClientSummary(c: ClientSummaryPayload): ClientSummary {
+export function toClientSummary(c: ClientSummaryPayload): ClientSummary {
   return {
     id: c.id,
     fullName: c.full_name,
@@ -119,13 +119,16 @@ export async function loadDay(date: string): Promise<DayList> {
 
 export interface OwnVisit {
   visit: Visit;
-  /** Name and address; null for a cancelled visit. */
+  /** Name and address; null for a cancelled visit and for yesterday's visit. */
   client: ClientSummary | null;
+  /** Task ids ticked in this visit's own documentation. */
+  completedTasks: string[];
 }
 
 interface OwnVisitPayload {
   visit: VisitRow;
   client: ClientSummaryPayload | null;
+  completed_tasks?: unknown;
 }
 
 /**
@@ -143,6 +146,7 @@ export async function loadOwnVisit(visitId: string): Promise<OwnVisit | null> {
   return {
     visit: toVisit(payload.visit),
     client: payload.client ? toClientSummary(payload.client) : null,
+    completedTasks: parseCompletedTasks(payload.completed_tasks),
   };
 }
 
@@ -152,27 +156,29 @@ export async function loadVisit(visitId: string): Promise<Visit | null> {
   return own ? own.visit : null;
 }
 
-interface ClientForVisitPayload {
+export interface ClientPayload {
   client: ClientSummaryPayload;
   details: {
     phone: string | null;
     access_instructions: string | null;
     important_notes: string | null;
   };
-  documentation: {
-    id: string;
-    body: string;
-    completed_tasks: unknown;
-    corrects_id: string | null;
-    author_name: string;
-    created_at: string;
-  }[];
+}
+
+export function toClientForVisit(payload: ClientPayload): ClientForVisit {
+  return {
+    client: toClientSummary(payload.client),
+    phone: payload.details.phone,
+    accessInstructions: payload.details.access_instructions,
+    importantNotes: payload.details.important_notes,
+  };
 }
 
 /**
- * Client, sensitive details and the last 7 days of documentation for one of the
- * employee's own visits today. Every call is written to the access log by the database.
- * Returns null when the database refuses (not today, not published, not yours).
+ * Client and sensitive details for one of the employee's own visits today. The read is
+ * written to the access log. Documentation is no longer part of it: it lives in the
+ * client menu (get_client_journal). Returns null when the database refuses (not today,
+ * not published, not yours).
  */
 export async function loadClientForVisit(visitId: string): Promise<ClientForVisit | null> {
   const { data, error } = await supabase.rpc('get_client_for_visit', { p_visit_id: visitId });
@@ -180,21 +186,7 @@ export async function loadClientForVisit(visitId: string): Promise<ClientForVisi
     if (error.code === 'KO403') return null;
     throw error;
   }
-  const payload = data as unknown as ClientForVisitPayload;
-  return {
-    client: toClientSummary(payload.client),
-    phone: payload.details.phone,
-    accessInstructions: payload.details.access_instructions,
-    importantNotes: payload.details.important_notes,
-    documentation: payload.documentation.map((d) => ({
-      id: d.id,
-      body: d.body,
-      completedTasks: parseCompletedTasks(d.completed_tasks),
-      correctsId: d.corrects_id,
-      authorName: d.author_name,
-      createdAt: d.created_at,
-    })),
-  };
+  return toClientForVisit(data as unknown as ClientPayload);
 }
 
 /** start: planned -> in_progress, end: in_progress -> done. Returns the updated visit. */
