@@ -1,8 +1,9 @@
-// Data access for the employee app. Everything goes through RLS:
-//  - visits: only the employee's own visits on PUBLISHED lists,
-//  - clients: only on the day of a published visit,
-//  - sensitive details and documentation: only through get_client_for_visit, which
-//    also writes the access log.
+// Data access for the employee app. The `visits` and `clients` tables are closed to
+// employees: every read goes through a database function that writes the access log.
+//  - get_my_day: own visits on a PUBLISHED list, today or tomorrow, with the client's
+//    name and address,
+//  - get_my_visit: one own visit with its instructions,
+//  - get_client_for_visit: sensitive details and documentation, on the day only.
 import { parseCompletedTasks, parseTasks } from '@kotiohjaus/shared';
 import type { Database, VisitStatus, VisitTask } from '@kotiohjaus/shared';
 import { supabase } from './supabase';
@@ -73,68 +74,86 @@ export function toVisit(row: VisitRow): Visit {
 
 export interface DayList {
   visits: Visit[];
-  /** Empty for a future day: client data unlocks on the day of the visit. */
+  /** Clients of the visits that are not cancelled, by id. */
   clients: Record<string, ClientSummary>;
   published: boolean;
 }
 
-/** The signed-in employee's visits for one day, in the order the supervisor set. */
-export async function loadDay(userId: string, date: string): Promise<DayList> {
-  const { data: rows, error } = await supabase
-    .from('visits')
-    .select('*')
-    .eq('assigned_to', userId)
-    .eq('visit_date', date)
-    .order('sort_order');
-  if (error) throw error;
-
-  const visits = (rows ?? []).map(toVisit);
-  const clients: Record<string, ClientSummary> = {};
-  const clientIds = [...new Set(visits.map((v) => v.clientId))];
-  if (clientIds.length > 0) {
-    const { data: clientRows } = await supabase
-      .from('clients')
-      .select('id, full_name, street_address, postal_code, city')
-      .in('id', clientIds);
-    for (const c of clientRows ?? []) {
-      clients[c.id] = {
-        id: c.id,
-        fullName: c.full_name,
-        streetAddress: c.street_address,
-        postalCode: c.postal_code,
-        city: c.city,
-      };
-    }
-  }
-
-  // With no visible visit we cannot tell "nothing for you" from "not published yet"
-  // through the visits table, so ask the publication table (readable by all staff).
-  let published = visits.length > 0;
-  if (!published) {
-    const { count } = await supabase
-      .from('list_publications')
-      .select('*', { count: 'exact', head: true })
-      .eq('visit_date', date);
-    published = (count ?? 0) > 0;
-  }
-
-  return { visits, clients, published };
+interface ClientSummaryPayload {
+  id: string;
+  full_name: string;
+  street_address: string;
+  postal_code: string;
+  city: string;
 }
 
-export async function loadVisit(visitId: string): Promise<Visit | null> {
-  const { data, error } = await supabase.from('visits').select('*').eq('id', visitId).maybeSingle();
+function toClientSummary(c: ClientSummaryPayload): ClientSummary {
+  return {
+    id: c.id,
+    fullName: c.full_name,
+    streetAddress: c.street_address,
+    postalCode: c.postal_code,
+    city: c.city,
+  };
+}
+
+interface DayPayload {
+  visits: VisitRow[];
+  clients: ClientSummaryPayload[];
+  published: boolean;
+}
+
+/**
+ * The signed-in employee's visits for today or tomorrow, in the order the supervisor set.
+ * Every call is written to the access log by the database, a row per visit.
+ */
+export async function loadDay(date: string): Promise<DayList> {
+  const { data, error } = await supabase.rpc('get_my_day', { p_date: date });
   if (error) throw error;
-  return data ? toVisit(data) : null;
+  const payload = data as unknown as DayPayload;
+
+  const clients: Record<string, ClientSummary> = {};
+  for (const c of payload.clients) clients[c.id] = toClientSummary(c);
+  return { visits: payload.visits.map(toVisit), clients, published: payload.published };
+}
+
+export interface OwnVisit {
+  visit: Visit;
+  /** Name and address; null for a cancelled visit. */
+  client: ClientSummary | null;
+}
+
+interface OwnVisitPayload {
+  visit: VisitRow;
+  client: ClientSummaryPayload | null;
+}
+
+/**
+ * One of the employee's own visits, from yesterday to tomorrow, with the client's name and
+ * address. The read is logged. Returns null when the database refuses (not yours, not
+ * published, out of range).
+ */
+export async function loadOwnVisit(visitId: string): Promise<OwnVisit | null> {
+  const { data, error } = await supabase.rpc('get_my_visit', { p_visit_id: visitId });
+  if (error) {
+    if (error.code === 'KO403') return null;
+    throw error;
+  }
+  const payload = data as unknown as OwnVisitPayload;
+  return {
+    visit: toVisit(payload.visit),
+    client: payload.client ? toClientSummary(payload.client) : null,
+  };
+}
+
+/** The visit alone; see loadOwnVisit. */
+export async function loadVisit(visitId: string): Promise<Visit | null> {
+  const own = await loadOwnVisit(visitId);
+  return own ? own.visit : null;
 }
 
 interface ClientForVisitPayload {
-  client: {
-    id: string;
-    full_name: string;
-    street_address: string;
-    postal_code: string;
-    city: string;
-  };
+  client: ClientSummaryPayload;
   details: {
     phone: string | null;
     access_instructions: string | null;
@@ -163,13 +182,7 @@ export async function loadClientForVisit(visitId: string): Promise<ClientForVisi
   }
   const payload = data as unknown as ClientForVisitPayload;
   return {
-    client: {
-      id: payload.client.id,
-      fullName: payload.client.full_name,
-      streetAddress: payload.client.street_address,
-      postalCode: payload.client.postal_code,
-      city: payload.client.city,
-    },
+    client: toClientSummary(payload.client),
     phone: payload.details.phone,
     accessInstructions: payload.details.access_instructions,
     importantNotes: payload.details.important_notes,
