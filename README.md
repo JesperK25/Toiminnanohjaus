@@ -69,7 +69,9 @@ What the steps do:
 2. The first `npm run env:local` creates `supabase/.env` and `supabase/functions/.env`
    from their examples (placeholders are enough locally).
 3. `npm run db:start` starts the local Supabase stack, applies the migrations, seeds the
-   demo data and stores two Vault secrets that database triggers need.
+   demo data and stores two Vault secrets that database triggers need. Run it again after
+   restarting the computer or Docker Desktop: Docker brings most of the stack back by
+   itself but leaves the Edge Functions stopped, and this command starts them.
 4. The second `npm run env:local` writes `apps/web/.env.local` and
    `apps/mobile/.env.local` with the local API URL and the **publishable** key.
 
@@ -243,21 +245,21 @@ scripts/               cross-platform Node scripts (env files, Vault secrets, ty
 
 Run from the repository root. They all work on Windows, macOS and Linux.
 
-| Command                        | What it does                                                                 |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| `npm run dev:web`              | Supervisor web app on <http://localhost:3000>                                |
-| `npm run dev:mobile`           | Expo dev server for the mobile app (development build)                       |
-| `npm run dev:mobile:go`        | Expo dev server for trying the mobile app in Expo Go                         |
-| `npm run env:lan`              | Point the mobile app at this computer's local network address                |
-| `npm run db:start` / `db:stop` | Start or stop the local Supabase stack                                       |
-| `npm run db:reset`             | Recreate the database from migrations and seed, then store the Vault secrets |
-| `npm run db:types`             | Regenerate TypeScript types from the local schema                            |
-| `npm run env:local`            | Create the local `.env` files                                                |
-| `npm run mock:push`            | Mock Expo / OneSignal server that prints every push                          |
-| `npm run lint` / `typecheck`   | ESLint and TypeScript for every workspace                                    |
-| `npm run test:unit`            | Shared, web and mobile unit tests                                            |
-| `npm run test:integration`     | Integration tests (needs the local stack)                                    |
-| `npm test`                     | Unit tests, then integration tests                                           |
+| Command                        | What it does                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| `npm run dev:web`              | Supervisor web app on <http://localhost:3000>                                  |
+| `npm run dev:mobile`           | Expo dev server for the mobile app (development build)                         |
+| `npm run dev:mobile:go`        | Expo dev server for trying the mobile app in Expo Go                           |
+| `npm run env:lan`              | Point the mobile app at this computer's local network address                  |
+| `npm run db:start` / `db:stop` | Start or stop the local Supabase stack, including any part Docker left stopped |
+| `npm run db:reset`             | Recreate the database from migrations and seed, then store the Vault secrets   |
+| `npm run db:types`             | Regenerate TypeScript types from the local schema                              |
+| `npm run env:local`            | Create the local `.env` files                                                  |
+| `npm run mock:push`            | Mock Expo / OneSignal server that prints every push                            |
+| `npm run lint` / `typecheck`   | ESLint and TypeScript for every workspace                                      |
+| `npm run test:unit`            | Shared, web and mobile unit tests                                              |
+| `npm run test:integration`     | Integration tests (needs the local stack)                                      |
+| `npm test`                     | Unit tests, then integration tests                                             |
 
 Studio for the local database is at <http://127.0.0.1:55323>.
 
