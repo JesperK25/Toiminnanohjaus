@@ -14,9 +14,9 @@ import type { DayList, Visit } from '@/lib/visits';
 type DayChoice = 'today' | 'tomorrow';
 
 /**
- * The employee's list for today (or tomorrow), in the order the supervisor set.
- * Client names and addresses appear only on the day of the visit: for tomorrow the
- * list shows times, durations and the number of visits.
+ * The employee's list for today (or tomorrow), in the order the supervisor set, with the
+ * client's name and address. Every load is written to the access log by the database.
+ * Phone, access instructions, notes and documentation unlock on the day of the visit.
  */
 export default function VisitListScreen() {
   const router = useRouter();
@@ -34,7 +34,7 @@ export default function VisitListScreen() {
   const refresh = useCallback(async () => {
     if (!userId) return;
     try {
-      setDay(await loadDay(userId, date));
+      setDay(await loadDay(date));
       setError(null);
     } catch {
       setError(fi.networkError);

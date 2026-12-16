@@ -15,7 +15,7 @@ drag-and-drop board, and employees work through their list on a phone.
 | **Supervisor web app**  | Next.js 16 (App Router), drag-and-drop board with `@dnd-kit/react`, OneSignal web push             |
 | **Employee mobile app** | Expo SDK 58 (React Native 0.88), Expo Router, Expo push, offline outbox                            |
 | **Backend**             | Supabase: Postgres with row level security, RPCs, Realtime Broadcast, Edge Functions, `pg_cron`    |
-| **Tests**               | Jest: 48 shared, 16 web, 20 mobile unit tests and 120 integration tests against a real local stack |
+| **Tests**               | Jest: 48 shared, 16 web, 20 mobile unit tests and 126 integration tests against a real local stack |
 
 The UI is in Finnish. Code, comments and this README are in English. The original design
 document is [PLAN.md](PLAN.md).
@@ -126,7 +126,9 @@ onwards is unassigned and unpublished.
 **Employee (mobile)**
 
 - Today's published list in the supervisor's order, with pull-to-refresh and live updates.
-  Tomorrow's list shows times and durations only; client data unlocks on the day.
+  Tomorrow's published list shows the client's name and address and the visit
+  instructions, so the employee can prepare. Phone, access instructions, important notes
+  and documentation unlock on the day.
 - Visit screen: time window, client, address (opens the maps app), instructions, important
   notes, access instructions and the last seven days of documentation.
 - Start and end a visit, write documentation with task checkboxes, report an incident.
@@ -186,8 +188,9 @@ Principles:
 1. **The database is the only authority.** Authorisation lives in RLS policies, RPCs and
    column grants. Edge Functions call the database _as the user_ for anything that needs
    authorisation and use the admin client only for fan-out (recipient lookups, logging).
-2. **Sensitive reads go through RPCs that write the access log.** RLS can filter a read
-   but cannot log it, so `client_details` and `documentation` have no direct `SELECT` path.
+2. **Every read of client data goes through an RPC that writes the access log.** RLS can
+   filter a read but cannot log it, so `client_details` and `documentation` have no direct
+   `SELECT` path, and employees cannot read `visits` or `clients` directly either.
 3. **Logic the UI also needs is pure TypeScript** in `packages/shared` (moving visits,
    warnings, workload, copy previous week). The SQL RPCs enforce the same rules on the
    server, and tests cover both.
@@ -201,11 +204,19 @@ Principles:
   times. Assignee, order, status and version change only inside `SECURITY DEFINER` RPCs.
 - **Tenant isolation at the schema level**: every tenant table carries `org_id`, and
   composite foreign keys make a cross-tenant reference impossible even without RLS.
-- **Need-to-know**: an employee sees a client only on the day of a published visit that
-  is assigned to them. One deliberate, narrow exception: the team list shows the client's
-  **name** for colleagues' visits in the own team today, so the team can coordinate. It
-  comes from one function with a fixed set of columns. The address, phone, instructions,
-  notes and documentation stay with the visit's own assignee, and the tables stay closed.
+- **Need-to-know**: an employee sees a client only through a published visit that is
+  assigned to them. The name, address and visit instructions show from the day before,
+  so the employee can prepare; phone, access instructions, important notes and
+  documentation unlock on the day. After the day the client is no longer shown.
+  One deliberate, narrow exception: the team list shows
+  the client's **name** for colleagues' visits in the own team today, so the team can
+  coordinate. It comes from one function with a fixed set of columns. The address, phone,
+  instructions, notes and documentation stay with the visit's own assignee.
+- **Every employee read is logged**: the `visits` and `clients` tables are readable by
+  supervisors only. Employees go through `get_my_day` (today or tomorrow), `get_my_visit`
+  (yesterday to tomorrow; yesterday's visit only for documentation, without the client),
+  `get_team_visits` and `get_client_for_visit`, and each call writes the access log, also
+  when the same list is refreshed.
 - **Append-only records**: `documentation` and `access_log` reject `UPDATE`, `DELETE`
   and `TRUNCATE` through a trigger, for every role including the service role.
   Corrections are new rows that point at the original.
@@ -398,20 +409,22 @@ Reaching the local Supabase stack from a device:
 
 Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes:
 
-| Plan                                 | Implemented                                                | Why                                                           |
-| ------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------- |
-| Supabase CLI 3.0.0, Next 16.4.5      | CLI 3.1.0, Next 16.4.6                                     | Newer patch releases were out                                 |
-| Node 26                              | Node 24                                                    | Matches the development machine; Expo supports both           |
-| Default Supabase ports               | Ports 553xx                                                | Another local Supabase project uses 543xx on the same machine |
-| `shifts.shift_date` set by a trigger | Generated column                                           | Cannot go out of sync with `starts_at`                        |
-| `notification_log` columns as listed | Added `expo_push_token`                                    | A failed receipt has to identify which token to delete        |
-| Documentation only for today's visit | Yesterday's visit is accepted too                          | A note written offline just before midnight must not be lost  |
-| Realtime topics `board:` and `user:` | Also `org:{org}:incidents`                                 | Live updates on the incidents page                            |
-| Four warning types                   | Also `outside_shift` and `not_on_shift`                    | Cheap and useful on the board                                 |
-| —                                    | Nightly `pg_cron` job generates the next 14 days of visits | The demo keeps working after the seeded range                 |
-| Zod or handwritten validators        | Handwritten                                                | A few small checks did not justify a dependency               |
-| Custom drag sensors                  | The library's defaults                                     | They already do what the plan asked (touch delay, keyboard)   |
-| Employees see only their own visits  | Plus a read-only team list with the client's name only     | Added after the first version so a team can coordinate        |
+| Plan                                          | Implemented                                                | Why                                                            |
+| --------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
+| Supabase CLI 3.0.0, Next 16.4.5               | CLI 3.1.0, Next 16.4.6                                     | Newer patch releases were out                                  |
+| Node 26                                       | Node 24                                                    | Matches the development machine; Expo supports both            |
+| Default Supabase ports                        | Ports 553xx                                                | Another local Supabase project uses 543xx on the same machine  |
+| `shifts.shift_date` set by a trigger          | Generated column                                           | Cannot go out of sync with `starts_at`                         |
+| `notification_log` columns as listed          | Added `expo_push_token`                                    | A failed receipt has to identify which token to delete         |
+| Documentation only for today's visit          | Yesterday's visit is accepted too                          | A note written offline just before midnight must not be lost   |
+| Realtime topics `board:` and `user:`          | Also `org:{org}:incidents`                                 | Live updates on the incidents page                             |
+| Four warning types                            | Also `outside_shift` and `not_on_shift`                    | Cheap and useful on the board                                  |
+| —                                             | Nightly `pg_cron` job generates the next 14 days of visits | The demo keeps working after the seeded range                  |
+| Zod or handwritten validators                 | Handwritten                                                | A few small checks did not justify a dependency                |
+| Custom drag sensors                           | The library's defaults                                     | They already do what the plan asked (touch delay, keyboard)    |
+| Employees see only their own visits           | Plus a read-only team list with the client's name only     | Added after the first version so a team can coordinate         |
+| Client data only on the day                   | Name, address and instructions from the day before         | Employees prepare for tomorrow; details still wait for the day |
+| Employees read visits and clients through RLS | Through logged RPCs only                                   | Every read of client data is in the access log                 |
 
 ## Known gaps
 

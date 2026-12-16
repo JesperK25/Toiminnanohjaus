@@ -18,8 +18,8 @@ import {
   styles,
 } from '@/components/ui';
 import { fi } from '@/lib/fi';
-import { loadClientForVisit, loadVisit, transitionVisit } from '@/lib/visits';
-import type { ClientForVisit, Visit } from '@/lib/visits';
+import { loadClientForVisit, loadOwnVisit, transitionVisit } from '@/lib/visits';
+import type { ClientForVisit, ClientSummary, Visit } from '@/lib/visits';
 
 function mapUrl(address: string): string {
   const query = encodeURIComponent(address);
@@ -27,14 +27,16 @@ function mapUrl(address: string): string {
 }
 
 /**
- * One visit. On the day of the visit the screen also shows the client, the address and the
- * sensitive notes; those come from get_client_for_visit, which logs the read.
+ * One visit. The client's name and address come with the visit (get_my_visit), from the day
+ * before. On the day of the visit the screen also shows the phone, the sensitive notes and
+ * the documentation from get_client_for_visit. Both reads are logged.
  */
 export default function VisitScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [visit, setVisit] = useState<Visit | null>(null);
   const [client, setClient] = useState<ClientForVisit | null>(null);
+  const [summary, setSummary] = useState<ClientSummary | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,13 +44,16 @@ export default function VisitScreen() {
 
   const refresh = useCallback(async () => {
     try {
-      const next = await loadVisit(id);
-      if (!next) {
+      const own = await loadOwnVisit(id);
+      if (!own) {
         setState('missing');
         return;
       }
+      const next = own.visit;
       setVisit(next);
-      // Client data unlocks only on the day itself; the database decides.
+      // Name and address show from the day before; sensitive details only on the day
+      // itself. The database decides and logs every read.
+      setSummary(own.client);
       const isToday = next.visitDate === helsinkiDate() && next.status !== 'cancelled';
       setClient(isToday ? await loadClientForVisit(next.id) : null);
       setState('ready');
@@ -102,9 +107,8 @@ export default function VisitScreen() {
     );
   }
 
-  const address = client
-    ? `${client.client.streetAddress}, ${client.client.postalCode} ${client.client.city}`
-    : null;
+  const shown = client?.client ?? summary;
+  const address = shown ? `${shown.streetAddress}, ${shown.postalCode} ${shown.city}` : null;
   const canDocument = visit.status === 'in_progress' || visit.status === 'done';
 
   return (
@@ -123,7 +127,7 @@ export default function VisitScreen() {
       }
     >
       <Card>
-        <Text style={styles.title}>{client ? client.client.fullName : fi.list.futureVisit}</Text>
+        <Text style={styles.title}>{shown ? shown.fullName : fi.list.futureVisit}</Text>
         <Text style={styles.body}>
           {helsinkiTimeRange(visit.windowStart, visit.windowEnd)} ·{' '}
           {fi.list.minutes(visit.durationMin)}
@@ -139,7 +143,10 @@ export default function VisitScreen() {
 
       {message && <Notice tone="error">{message}</Notice>}
       {visit.status === 'cancelled' && <Notice tone="warning">{fi.visit.cancelledNote}</Notice>}
-      {!client && visit.status !== 'cancelled' && <Notice>{fi.visit.futureNote}</Notice>}
+      {/* Only a future visit has details still to come; yesterday's visit shows none. */}
+      {!client && visit.status !== 'cancelled' && visit.visitDate > helsinkiDate() && (
+        <Notice>{fi.visit.futureNote}</Notice>
+      )}
 
       {visit.status === 'planned' && client && (
         <Button
@@ -161,7 +168,7 @@ export default function VisitScreen() {
         />
       )}
 
-      {client && address && (
+      {address && (
         <Card>
           <SectionTitle>{fi.visit.address}</SectionTitle>
           <Text style={styles.body}>{address}</Text>
@@ -170,7 +177,7 @@ export default function VisitScreen() {
             variant="secondary"
             onPress={() => void Linking.openURL(mapUrl(address))}
           />
-          {client.phone && (
+          {client?.phone && (
             <Button
               label={fi.visit.call}
               variant="secondary"

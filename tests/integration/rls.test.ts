@@ -197,6 +197,7 @@ describe('1. tenant isolation', () => {
 
     const employeeResults = await Promise.all([
       e.rpc('get_client_for_visit', { p_visit_id: visitA!.id }),
+      e.rpc('get_my_visit', { p_visit_id: visitA!.id }),
       e.rpc('report_incident', { p_visit_id: visitA!.id, p_type: 'need_help' }),
       e.rpc('add_documentation', {
         p_id: crypto.randomUUID(),
@@ -204,116 +205,231 @@ describe('1. tenant isolation', () => {
         p_body: 'x',
       }),
     ]);
-    expect(employeeResults.map((r) => r.error?.code)).toEqual(['KO403', 'KO403', 'KO403']);
+    expect(employeeResults.map((r) => r.error?.code)).toEqual(['KO403', 'KO403', 'KO403', 'KO403']);
+
+    // Org B's own day list never shows an org A visit.
+    const day = await e.rpc('get_my_day', { p_date: today() });
+    expect(day.error).toBeNull();
+    const ids = (day.data as { visits: { id: string }[] }).visits.map((v) => v.id);
+    expect(ids).not.toContain(visitA!.id);
   });
 });
 
-describe('2-3. employees see only their own visits on published lists', () => {
-  const futureDay = daysFromToday(9);
+describe('2-3. employees read their own visits only through the day list and the visit view', () => {
+  const tomorrow = daysFromToday(1);
 
-  afterAll(() => unpublish(TEAM_EAST, futureDay));
+  type Day = {
+    visits: { id: string; client_id: string }[];
+    clients: { id: string }[];
+    published: boolean;
+  };
+  const day = async (who: 'elina' | 'juho', date: string) => {
+    const { data, error } = await as(who).rpc('get_my_day', { p_date: date });
+    expect(error).toBeNull();
+    return data as unknown as Day;
+  };
 
-  it('an employee does not see an unpublished list, and sees it once it is published', async () => {
-    await unpublish(TEAM_EAST, futureDay);
+  afterAll(() => unpublish(TEAM_WEST, tomorrow));
+
+  it('the visits and clients tables are closed to employees', async () => {
+    const own = await createVisit({ clientId: CLIENT.aune, assignedTo: 'elina' });
+
+    const visit = await as('elina').from('visits').select('id').eq('id', own.id);
+    const client = await as('elina').from('clients').select('id').eq('id', CLIENT.aune);
+    expect(visit.error).toBeNull();
+    expect(visit.data).toEqual([]);
+    expect(client.error).toBeNull();
+    expect(client.data).toEqual([]);
+
+    // The same visit is on the employee's own list, through the logged function.
+    const list = await day('elina', today());
+    expect(list.visits.map((v) => v.id)).toContain(own.id);
+  });
+
+  it('tomorrow is on the list once it is published', async () => {
+    await unpublish(TEAM_WEST, tomorrow);
     const visit = await createVisit({
-      clientId: CLIENT.aune,
-      date: futureDay,
+      clientId: CLIENT.sirkka,
+      teamId: TEAM_WEST,
+      date: tomorrow,
       assignedTo: 'elina',
     });
 
-    const before = await as('elina').from('visits').select('id').eq('id', visit.id);
-    expect(before.error).toBeNull();
-    expect(before.data).toEqual([]);
+    const before = await day('elina', tomorrow);
+    expect(before.visits.map((v) => v.id)).not.toContain(visit.id);
 
-    await publish(TEAM_EAST, futureDay);
-    const after = await as('elina').from('visits').select('id').eq('id', visit.id);
-    expect(after.data).toEqual([{ id: visit.id }]);
+    await publish(TEAM_WEST, tomorrow);
+    const after = await day('elina', tomorrow);
+    expect(after.published).toBe(true);
+    expect(after.visits.map((v) => v.id)).toContain(visit.id);
   });
 
-  it("an employee does not see another employee's visits", async () => {
-    const juhosVisit = await createVisit({ clientId: CLIENT.veikko, assignedTo: 'juho' });
+  it("another team's publication does not count as the employee's own", async () => {
+    // Juho (Itäinen tiimi) has nothing published for tomorrow; only the other team publishes.
+    await unpublish(TEAM_EAST, tomorrow);
+    await publish(TEAM_WEST, tomorrow);
+    try {
+      const before = await day('juho', tomorrow);
+      expect(before.visits).toEqual([]);
+      expect(before.published).toBe(false);
 
-    const byId = await as('elina').from('visits').select('id').eq('id', juhosVisit.id);
-    expect(byId.data).toEqual([]);
-
-    const all = await as('elina').from('visits').select('assigned_to');
-    expect(all.data!.length).toBeGreaterThan(0);
-    expect(all.data!.every((v) => v.assigned_to === userId('elina'))).toBe(true);
-
-    const juho = await as('juho').from('visits').select('id').eq('id', juhosVisit.id);
-    expect(juho.data).toEqual([{ id: juhosVisit.id }]);
+      await publish(TEAM_EAST, tomorrow);
+      expect((await day('juho', tomorrow)).published).toBe(true);
+    } finally {
+      await unpublish(TEAM_EAST, tomorrow);
+    }
   });
 
-  it('an employee cannot read unassigned visits', async () => {
+  it("another employee's visits and unassigned visits are never on the list", async () => {
+    const own = await createVisit({ clientId: CLIENT.aune, assignedTo: 'elina' });
+    const juhos = await createVisit({ clientId: CLIENT.veikko, assignedTo: 'juho' });
     const unassigned = await createVisit({ clientId: CLIENT.veikko, assignedTo: null });
-    const { data } = await as('elina').from('visits').select('id').eq('id', unassigned.id);
-    expect(data).toEqual([]);
-  });
-});
 
-describe('4. need-to-know: a client is visible only on the day of a published visit', () => {
-  const futureDay = daysFromToday(10);
-  const canSee = async (clientId: string) => {
-    const { data, error } = await as('elina').from('clients').select('id').eq('id', clientId);
-    expect(error).toBeNull();
-    return (data ?? []).length === 1;
-  };
+    const elinas = (await day('elina', today())).visits.map((v) => v.id);
+    expect(elinas).toContain(own.id);
+    expect(elinas).not.toContain(juhos.id);
+    expect(elinas).not.toContain(unassigned.id);
 
-  afterAll(() => unpublish(TEAM_WEST, futureDay));
+    const juhoList = (await day('juho', today())).visits.map((v) => v.id);
+    expect(juhoList).toContain(juhos.id);
 
-  it('no visit at all: not visible', async () => {
-    expect(await canSee(CLIENT.sirkka)).toBe(false);
+    const view = await as('elina').rpc('get_my_visit', { p_visit_id: juhos.id });
+    expect(view.error?.code).toBe('KO403');
   });
 
-  it('a published visit today: visible', async () => {
-    await createVisit({ clientId: CLIENT.paavo, teamId: TEAM_WEST, assignedTo: 'elina' });
-    expect(await canSee(CLIENT.paavo)).toBe(true);
+  it('the list covers only today and tomorrow, and only employees', async () => {
+    for (const date of [daysFromToday(-1), daysFromToday(2)]) {
+      const { error } = await as('elina').rpc('get_my_day', { p_date: date });
+      expect(error?.code).toBe('KO422');
+    }
+    const supervisor = await as('mikael').rpc('get_my_day', { p_date: today() });
+    expect(supervisor.error?.code).toBe('KO403');
   });
 
-  it('the visit was yesterday: no longer visible', async () => {
-    await createVisit({
+  it('a single visit opens from yesterday to tomorrow, and only on a published list', async () => {
+    await publish(TEAM_WEST, tomorrow);
+    const yesterday = await createVisit({
       clientId: CLIENT.reino,
       teamId: TEAM_WEST,
       date: daysFromToday(-1),
       assignedTo: 'elina',
       status: 'done',
     });
-    expect(await canSee(CLIENT.reino)).toBe(false);
+    const tomorrows = await createVisit({
+      clientId: CLIENT.paavo,
+      teamId: TEAM_WEST,
+      date: tomorrow,
+      assignedTo: 'elina',
+    });
+    for (const v of [yesterday, tomorrows]) {
+      const { data, error } = await as('elina').rpc('get_my_visit', { p_visit_id: v.id });
+      expect(error).toBeNull();
+      expect((data as { visit: { id: string } }).visit.id).toBe(v.id);
+    }
+
+    const futureDay = daysFromToday(9);
+    await publish(TEAM_WEST, futureDay);
+    try {
+      const later = await createVisit({
+        clientId: CLIENT.paavo,
+        teamId: TEAM_WEST,
+        date: futureDay,
+        assignedTo: 'elina',
+      });
+      const { error } = await as('elina').rpc('get_my_visit', { p_visit_id: later.id });
+      expect(error?.code).toBe('KO403');
+    } finally {
+      await unpublish(TEAM_WEST, futureDay);
+    }
+  });
+});
+
+describe('4. need-to-know: name and address today and tomorrow, details only on the day', () => {
+  const tomorrow = daysFromToday(1);
+
+  type Day = {
+    visits: { id: string }[];
+    clients: { id: string; full_name: string; street_address: string }[];
+  };
+  const listFor = async (date: string) => {
+    const { data, error } = await as('elina').rpc('get_my_day', { p_date: date });
+    expect(error).toBeNull();
+    return data as unknown as Day;
+  };
+
+  afterAll(() => unpublish(TEAM_WEST, tomorrow));
+
+  it('today: name and address on the list, no sensitive details', async () => {
+    await createVisit({ clientId: CLIENT.paavo, teamId: TEAM_WEST, assignedTo: 'elina' });
+    const list = await listFor(today());
+    const paavo = list.clients.find((c) => c.id === CLIENT.paavo);
+    expect(paavo).toMatchObject({ full_name: 'Paavo Hiltunen', street_address: 'Majakkatie 11' });
+    expect(Object.keys(paavo!).sort()).toEqual([
+      'city',
+      'full_name',
+      'id',
+      'postal_code',
+      'street_address',
+    ]);
+    expect(JSON.stringify(list)).not.toContain('Soita ennen tuloa.');
   });
 
-  it('the visit is on a future published list: not visible yet', async () => {
-    await publish(TEAM_WEST, futureDay);
+  it('tomorrow: name and address, while phone, notes and documentation wait for the day', async () => {
+    await publish(TEAM_WEST, tomorrow);
     const visit = await createVisit({
       clientId: CLIENT.sirkka,
       teamId: TEAM_WEST,
-      date: futureDay,
+      date: tomorrow,
       assignedTo: 'elina',
     });
-    // The visit itself (time, duration) is visible, the client is not.
-    const visible = await as('elina').from('visits').select('id').eq('id', visit.id);
-    expect(visible.data).toHaveLength(1);
-    expect(await canSee(CLIENT.sirkka)).toBe(false);
+
+    const list = await listFor(tomorrow);
+    expect(list.clients.map((c) => c.id)).toContain(CLIENT.sirkka);
+
+    const own = await as('elina').rpc('get_my_visit', { p_visit_id: visit.id });
+    expect(own.error).toBeNull();
+    expect((own.data as { client: { full_name: string } }).client.full_name).toBe(
+      'Sirkka Karjalainen',
+    );
+
+    const details = await as('elina').rpc('get_client_for_visit', { p_visit_id: visit.id });
+    expect(details.error?.code).toBe('KO403');
   });
 
-  it("a cancelled visit today, or someone else's visit: not visible", async () => {
-    await createVisit({
+  it('a cancelled visit stays on the list without its client', async () => {
+    const cancelled = await createVisit({
       clientId: CLIENT.elsa,
       teamId: TEAM_WEST,
       assignedTo: 'elina',
       status: 'cancelled',
     });
-    expect(await canSee(CLIENT.elsa)).toBe(false);
+    const list = await listFor(today());
+    expect(list.visits.map((v) => v.id)).toContain(cancelled.id);
+    expect(list.clients.map((c) => c.id)).not.toContain(CLIENT.elsa);
 
-    const timosClients = await as('timo').from('clients').select('id').eq('id', CLIENT.paavo);
-    // Timo sees Paavo only if the seed gave him a visit there today; Elina's visit never counts.
-    const { count } = await admin()
-      .from('visits')
-      .select('*', { count: 'exact', head: true })
-      .eq('client_id', CLIENT.paavo)
-      .eq('visit_date', today())
-      .eq('assigned_to', userId('timo'))
-      .neq('status', 'cancelled');
-    expect(timosClients.data!.length === 1).toBe((count ?? 0) > 0);
+    const own = await as('elina').rpc('get_my_visit', { p_visit_id: cancelled.id });
+    expect(own.error).toBeNull();
+    expect((own.data as { client: unknown }).client).toBeNull();
+  });
+
+  it("yesterday's visit opens for documentation, but without its client", async () => {
+    const visit = await createVisit({
+      clientId: CLIENT.reino,
+      teamId: TEAM_WEST,
+      date: daysFromToday(-1),
+      assignedTo: 'elina',
+      status: 'done',
+    });
+
+    const own = await as('elina').rpc('get_my_visit', { p_visit_id: visit.id });
+    expect(own.error).toBeNull();
+    expect((own.data as { visit: { id: string } }).visit.id).toBe(visit.id);
+    expect((own.data as { client: unknown }).client).toBeNull();
+
+    // Once the day is over, nothing about the client is returned.
+    const everything = JSON.stringify(own.data);
+    expect(everything).not.toContain('Reino Ahonen');
+    expect(everything).not.toContain('Satamakatu');
   });
 
   it('sensitive details and documentation have no direct read path, even for supervisors', async () => {
