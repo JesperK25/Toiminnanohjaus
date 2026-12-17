@@ -26,6 +26,7 @@ interface BoardToolbarProps {
   onPublished: (publishedAt: string) => void;
   onRows: (rows: VisitRow[]) => void;
   onRefetch: () => Promise<void>;
+  onAddVisit: () => void;
 }
 
 const buttonClass =
@@ -48,6 +49,7 @@ export function BoardToolbar({
   onPublished,
   onRows,
   onRefetch,
+  onAddVisit,
 }: BoardToolbarProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -209,6 +211,15 @@ export function BoardToolbar({
           {connected ? fi.board.live : fi.board.offline}
         </span>
 
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={busy !== null || isPast}
+          title={isPast ? fi.board.addVisitPast : undefined}
+          onClick={onAddVisit}
+        >
+          {fi.board.addVisit}
+        </button>
         <button type="button" className={buttonClass} disabled={busy !== null} onClick={generate}>
           {fi.board.generate}
         </button>

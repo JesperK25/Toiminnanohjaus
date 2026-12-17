@@ -103,7 +103,13 @@ export function useScheduleBoard(initial: BoardData) {
   }, [apply, toast]);
 
   const applyRows = useCallback(
-    (rows: VisitRow[]) => {
+    (rows: VisitRow[], newClientNames?: Record<string, string>) => {
+      if (newClientNames) {
+        dataRef.current = {
+          ...dataRef.current,
+          clientNames: { ...dataRef.current.clientNames, ...newClientNames },
+        };
+      }
       const names = dataRef.current.clientNames;
       const current = boardRef.current;
       apply({

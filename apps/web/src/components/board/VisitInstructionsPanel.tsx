@@ -1,17 +1,28 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { helsinkiTimeRange, isVersionConflict } from '@kotiohjaus/shared';
+import {
+  VISIT_DURATION_MAX,
+  VISIT_DURATION_MIN,
+  helsinkiDate,
+  helsinkiTime,
+  isVersionConflict,
+  validateVisitTimes,
+} from '@kotiohjaus/shared';
 import type { BoardVisit, VisitTask } from '@kotiohjaus/shared';
 import { useToast } from '@/components/ui/Toaster';
 import type { VisitRow } from '@/lib/data/board';
 import { fi } from '@/lib/fi';
 import { getSupabase } from '@/lib/supabase/client';
+import { VisitTimeFields } from './VisitTimeFields';
+import type { VisitTimeValues } from './VisitTimeFields';
 
 interface PanelProps {
   visit: BoardVisit;
+  /** Helsinki "today", from the server. */
+  today: string;
   assigneeName: string | null;
-  qualificationName: string | null;
+  qualifications: Record<string, string>;
   onClose: () => void;
   onRow: (row: VisitRow) => void;
   onRefetch: () => Promise<void>;
@@ -21,11 +32,24 @@ const inputClass =
   'w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 ' +
   'focus-visible:outline-2 focus-visible:outline-indigo-600';
 
-/** Side sheet for one visit: free-text instructions, the task list, and cancelling. */
+function timesOf(visit: BoardVisit): VisitTimeValues {
+  return {
+    start: helsinkiTime(visit.windowStart),
+    end: helsinkiTime(visit.windowEnd),
+    durationMin: String(visit.durationMin),
+    qualificationId: visit.requiredQualificationId ?? '',
+  };
+}
+
+/**
+ * Side sheet for one visit: the time window, duration and required qualification, the
+ * instructions and task list, and cancelling.
+ */
 export function VisitInstructionsPanel({
   visit,
+  today,
   assigneeName,
-  qualificationName,
+  qualifications,
   onClose,
   onRow,
   onRefetch,
@@ -36,10 +60,24 @@ export function VisitInstructionsPanel({
   const [tasks, setTasks] = useState<VisitTask[]>(visit.tasks);
   const [newTask, setNewTask] = useState('');
   const [applyToFuture, setApplyToFuture] = useState(false);
+  const [times, setTimes] = useState<VisitTimeValues>(() => timesOf(visit));
+  const [timeError, setTimeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Instructions can be edited until the visit is finished or cancelled.
   const editable = visit.status === 'planned' || visit.status === 'in_progress';
+  // The time only while the visit is still ahead: planned, today or later.
+  const timeEditable = visit.status === 'planned' && helsinkiDate(visit.windowStart) >= today;
+  const original = timesOf(visit);
+  const timesChanged =
+    times.start !== original.start ||
+    times.end !== original.end ||
+    times.durationMin !== original.durationMin ||
+    times.qualificationId !== original.qualificationId;
+  const instructionsChanged =
+    applyToFuture ||
+    instructions !== (visit.instructions ?? '') ||
+    JSON.stringify(tasks) !== JSON.stringify(visit.tasks);
 
   function addTask() {
     const label = newTask.trim();
@@ -55,20 +93,53 @@ export function VisitInstructionsPanel({
   }
 
   async function save() {
-    setBusy(true);
-    try {
-      const { data, error } = await getSupabase().rpc('update_visit_instructions', {
-        p_visit_id: visit.id,
-        p_instructions: instructions,
-        p_tasks: tasks.map((t) => ({ id: t.id, label: t.label })),
-        p_apply_to_future: applyToFuture,
-        p_expected_version: visit.version,
-      });
-      if (error || !data) {
-        await handleError(error);
+    const durationMin = Number(times.durationMin);
+    if (timesChanged) {
+      const problem = validateVisitTimes(times.start, times.end, durationMin);
+      if (problem) {
+        setTimeError(fi.visitForm.problem[problem]);
         return;
       }
-      onRow(data);
+    }
+    setTimeError(null);
+    setBusy(true);
+    try {
+      const supabase = getSupabase();
+      let version = visit.version;
+      if (timesChanged) {
+        const { data, error } = await supabase.rpc('update_visit_details', {
+          p_visit_id: visit.id,
+          p_expected_version: version,
+          p_window_start: times.start,
+          p_window_end: times.end,
+          p_duration_min: durationMin,
+          p_required_qualification_id: times.qualificationId || undefined,
+        });
+        if (error || !data) {
+          if (error?.code === 'KO422') {
+            setTimeError(fi.visitForm.rejected);
+            return;
+          }
+          await handleError(error);
+          return;
+        }
+        onRow(data);
+        version = data.version;
+      }
+      if (instructionsChanged) {
+        const { data, error } = await supabase.rpc('update_visit_instructions', {
+          p_visit_id: visit.id,
+          p_instructions: instructions,
+          p_tasks: tasks.map((t) => ({ id: t.id, label: t.label })),
+          p_apply_to_future: applyToFuture,
+          p_expected_version: version,
+        });
+        if (error || !data) {
+          await handleError(error);
+          return;
+        }
+        onRow(data);
+      }
       toast(fi.panel.saved, 'success');
       onClose();
     } finally {
@@ -129,17 +200,29 @@ export function VisitInstructionsPanel({
 
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-          <dt className="text-slate-600">{fi.panel.window}</dt>
-          <dd className="font-mono">{helsinkiTimeRange(visit.windowStart, visit.windowEnd)}</dd>
-          <dt className="text-slate-600">{fi.panel.duration}</dt>
-          <dd>{fi.board.minutes(visit.durationMin)}</dd>
           <dt className="text-slate-600">{fi.panel.assignee}</dt>
           <dd>{assigneeName ?? fi.board.unassigned}</dd>
-          <dt className="text-slate-600">{fi.panel.requiredQualification}</dt>
-          <dd>{qualificationName ?? fi.panel.none}</dd>
           <dt className="text-slate-600">Tila</dt>
           <dd>{fi.status[visit.status]}</dd>
         </dl>
+
+        <fieldset disabled={!timeEditable || busy} className="space-y-2">
+          <legend className="text-sm font-semibold text-slate-950">{fi.panel.timeTitle}</legend>
+          <VisitTimeFields
+            values={times}
+            onChange={setTimes}
+            qualifications={qualifications}
+            durationMin={VISIT_DURATION_MIN}
+            durationMax={VISIT_DURATION_MAX}
+            disabled={!timeEditable || busy}
+          />
+          {!timeEditable && <p className="text-xs text-slate-600">{fi.panel.timeLocked}</p>}
+          {timeError && (
+            <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-900">
+              {timeError}
+            </p>
+          )}
+        </fieldset>
 
         {!editable && (
           <p className="rounded bg-slate-100 p-3 text-sm text-slate-800">{fi.panel.readOnly}</p>
@@ -230,7 +313,11 @@ export function VisitInstructionsPanel({
         <button
           type="button"
           onClick={save}
-          disabled={!editable || busy || tasks.some((t) => t.label.trim() === '')}
+          disabled={
+            busy ||
+            (!timesChanged && !instructionsChanged) ||
+            (instructionsChanged && (!editable || tasks.some((t) => t.label.trim() === '')))
+          }
           className="rounded-md bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
         >
           {busy ? fi.saving : fi.save}
