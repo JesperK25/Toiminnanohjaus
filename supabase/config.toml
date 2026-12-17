@@ -139,6 +139,9 @@ verify_jwt = true
 [functions.attachment-url]
 verify_jwt = true
 
+[functions.roster-oauth]
+verify_jwt = true
+
 # Called by database triggers and pg_cron with the secret key in the `apikey` header.
 # withSupabase({ auth: 'secret' }) validates it, so the platform JWT check is off.
 [functions.notify-visit-changed]
@@ -151,6 +154,14 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.check-push-receipts]
+verify_jwt = false
+
+[functions.roster-sync]
+verify_jwt = false
+
+# Called by the roster system (DemoShift). It cannot send our JWT or key; the function verifies
+# the HMAC signature of every request instead.
+[functions.roster-webhook]
 verify_jwt = false
 
 [analytics]

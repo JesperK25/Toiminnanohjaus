@@ -33,10 +33,10 @@ jobs:
       - name: Check for duplicate React / React Native
         run: node scripts/check-single-react.mjs
 
-      # Placeholder env files: sign-in uses the fixed test OTP numbers and the push
-      # APIs are replaced by a mock server, so CI never sends an SMS or a push.
-      # On a plain Linux Docker engine the function containers reach the mock push server
-      # on the host through the docker0 address.
+      # Placeholder env files: sign-in uses the fixed test OTP numbers, and the push APIs and
+      # the roster system (DemoShift, fictional) are mock servers that the integration tests
+      # start, so CI never sends an SMS or a push. On a plain Linux Docker engine the function
+      # containers reach the mocks on the host through the docker0 address.
       - name: Create local env files
         run: |
           export MOCK_PUSH_HOST="$(ip -4 addr show docker0 | grep -oP '(?<=inet\s)\d+(\.\d+){3}')"

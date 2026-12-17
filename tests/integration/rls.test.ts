@@ -28,6 +28,11 @@ const TABLES_WITH_ORG = [
   'incidents',
   'announcements',
   'access_log',
+  'integration_connections',
+  'integration_sync_runs',
+  'integration_webhook_events',
+  'external_employees',
+  'external_shifts',
 ] as const;
 
 const ALL_TABLES = [
@@ -42,6 +47,7 @@ const ALL_TABLES = [
   'documentation',
   'push_tokens',
   'notification_log',
+  'integration_oauth_states',
 ] as const;
 
 // The seed publishes every day up to the day it ran. Publish today and yesterday again so the

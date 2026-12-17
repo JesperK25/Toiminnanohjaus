@@ -14,6 +14,15 @@ const mock = require('../../scripts/lib/mock-push-server.cjs') as {
   };
 };
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const roster = require('../../scripts/lib/mock-roster-server.cjs') as {
+  DEFAULT_PORT: number;
+  createMockRosterServer: (options?: { randomFaults?: number }) => {
+    listen: (port?: number) => Promise<{ port: number; host: string }>;
+    close: () => Promise<void>;
+  };
+};
+
 const repoRoot = join(__dirname, '..', '..');
 
 function fail(message: string): never {
@@ -24,7 +33,8 @@ function fail(message: string): never {
  * Runs once before the integration project.
  *  1. Finds the local Supabase stack. If it is not running the run FAILS; nothing is skipped.
  *  2. Stores the Vault secrets so database webhooks can reach the Edge Functions.
- *  3. Starts the mock Expo / OneSignal server (or reuses one that is already running).
+ *  3. Starts the mock Expo / OneSignal server and the mock roster system DemoShift (or reuses
+ *     ones that are already running).
  *  4. Signs every test user in ONCE through the real test-OTP flow and shares the sessions.
  */
 export default async function globalSetup(): Promise<void> {
@@ -70,6 +80,21 @@ export default async function globalSetup(): Promise<void> {
     }
   }
 
+  const rosterUrl = `http://127.0.0.1:${roster.DEFAULT_PORT}`;
+  const rosterServer = roster.createMockRosterServer({ randomFaults: 0 });
+  try {
+    await rosterServer.listen(roster.DEFAULT_PORT);
+    (globalThis as { __KOTIOHJAUS_ROSTER__?: unknown }).__KOTIOHJAUS_ROSTER__ = rosterServer;
+  } catch {
+    // `npm run mock:roster` may be running; the roster tests reset its faults to zero.
+    const healthy = await fetch(`${rosterUrl}/__health`)
+      .then(async (r) => r.ok && ((await r.json()) as { service?: string }).service === 'demoshift')
+      .catch(() => false);
+    if (!healthy) {
+      fail(`Port ${roster.DEFAULT_PORT} is in use by something that is not the DemoShift mock.`);
+    }
+  }
+
   const sessions = {} as TestContext['sessions'];
   for (const name of Object.keys(USER_PHONES) as UserName[]) {
     const phone = USER_PHONES[name];
@@ -101,6 +126,7 @@ export default async function globalSetup(): Promise<void> {
     publishableKey,
     secretKey,
     mockUrl,
+    rosterUrl,
     sessions,
   };
   writeFileSync(CONTEXT_FILE, JSON.stringify(context), 'utf8');

@@ -29,7 +29,8 @@
     "test:integration": "jest --selectProjects integration --runInBand",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "mock:push": "node scripts/mock-push-server.mjs"
+    "mock:push": "node scripts/mock-push-server.mjs",
+    "mock:roster": "node scripts/mock-roster-server.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

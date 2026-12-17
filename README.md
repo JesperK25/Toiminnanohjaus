@@ -15,7 +15,7 @@ drag-and-drop board, and employees work through their list on a phone.
 | **Supervisor web app**  | Next.js 16 (App Router), drag-and-drop board with `@dnd-kit/react`, OneSignal web push             |
 | **Employee mobile app** | Expo SDK 58 (React Native 0.88), Expo Router, Expo push, offline outbox                            |
 | **Backend**             | Supabase: Postgres with row level security, RPCs, Realtime Broadcast, Edge Functions, `pg_cron`    |
-| **Tests**               | Jest: 48 shared, 16 web, 53 mobile unit tests and 144 integration tests against a real local stack |
+| **Tests**               | Jest: 52 shared, 16 web, 60 mobile unit tests and 220 integration tests against a real local stack |
 
 The UI is in Finnish. Code, comments and this README are in English. The original design
 document is [PLAN.md](PLAN.md).
@@ -30,6 +30,7 @@ document is [PLAN.md](PLAN.md).
 - [Repository layout](#repository-layout)
 - [Commands](#commands)
 - [Testing](#testing)
+- [Roster integration](#roster-integration)
 - [Push notifications and accounts](#push-notifications-and-accounts)
 - [Running the mobile app](#running-the-mobile-app)
 - [Deployment notes](#deployment-notes)
@@ -129,6 +130,10 @@ onwards is unassigned and unpublished.
   new row), Riskien arviointi (level and measures per risk; a new assessment each time)
   and Liitetiedostot (upload PDF, JPEG or PNG up to 10 MB, open, archive). Each tab is
   its own logged read.
+- Integraatiot: shifts come from a workforce-scheduling system, connected with OAuth.
+  The page shows the connection, every sync run with its counters, the latest webhook
+  events, and the provider's employees with a link to each Kotiohjaus employee. See
+  [Roster integration](#roster-integration).
 
 **Employee (mobile)**
 
@@ -165,6 +170,7 @@ onwards is unassigned and unpublished.
 | Announcement                                                                            | The team's employees        | Expo push (no announcement text in the push) |
 | Incident reported                                                                       | Supervisors of that team    | OneSignal web push                           |
 | Published visit not started by the end of its window (checked every 10 min)             | Supervisors of that team    | OneSignal web push                           |
+| Roster sync failed (first failure in a row), or the roster system must be reconnected   | All supervisors of the org  | OneSignal web push                           |
 
 No push ever contains a client name or health data: only a type, a time, a team, a count
 and a deep link to a page that requires sign-in.
@@ -182,12 +188,13 @@ flowchart LR
     AUTH["Auth<br/>phone OTP"]
     PG[("PostgreSQL<br/>RLS · RPCs · triggers<br/>pg_cron · pg_net · Vault")]
     RT["Realtime<br/>private Broadcast channels"]
-    EF["Edge Functions<br/>publish-list · send-announcement · attachment-url<br/>notify-visit-changed · notify-incident<br/>check-late-visits · check-push-receipts"]
+    EF["Edge Functions<br/>publish-list · send-announcement · attachment-url<br/>notify-visit-changed · notify-incident<br/>check-late-visits · check-push-receipts<br/>roster-oauth · roster-sync · roster-webhook"]
     ST[("Storage<br/>private bucket client-attachments")]
   end
 
   EXPO["Expo Push API"]
   OS["OneSignal REST API"]
+  DS["DemoShift roster system<br/>(fictional, local mock)"]
 
   W -- "publishable key + user JWT" --> PG
   M -- "publishable key + user JWT" --> PG
@@ -203,6 +210,9 @@ flowchart LR
   EF -- "60 s signed link" --> ST
   EF --> EXPO --> M
   EF --> OS --> W
+  W -- "OAuth consent" --> DS
+  EF -- "OAuth tokens · REST with retries" --> DS
+  DS -- "signed webhooks" --> EF
 ```
 
 Principles:
@@ -265,6 +275,12 @@ Principles:
 - **Append-only records**: `documentation` and `access_log` reject `UPDATE`, `DELETE`
   and `TRUNCATE` through a trigger, for every role including the service role.
   Corrections are new rows that point at the original.
+- **Integration secrets**: the roster system's OAuth tokens and webhook signing secret
+  are only in Vault and are decrypted only inside service-role functions. The table keeps
+  their ids, and even those columns are not granted to signed-in users. Supervisors read
+  the connection, runs, events and mirrored records of their own organisation; nothing
+  writes to them through the API. Imported shifts are read-only (a trigger), and the
+  OAuth `state` is stored only as a hash.
 - **Keys**: clients use the publishable key. The secret key exists only in Edge
   Functions, Vault and CI. It is never in a migration, the seed or a client bundle.
 - **Realtime**: private Broadcast channels, authorised by RLS on `realtime.messages`.
@@ -291,7 +307,8 @@ supabase/
   functions/           Edge Functions (Deno) and their shared helpers
   seed.sql             fictional demo data
 tests/integration/     Jest against the local stack: RLS, RPCs, Edge Functions, Realtime
-scripts/               cross-platform Node scripts (env files, Vault secrets, types, mock push)
+scripts/               cross-platform Node scripts (env files, Vault secrets, types, mock push
+                       and mock roster servers)
 .github/workflows/     CI
 ```
 
@@ -310,6 +327,7 @@ Run from the repository root. They all work on Windows, macOS and Linux.
 | `npm run db:types`             | Regenerate TypeScript types from the local schema                                                       |
 | `npm run env:local`            | Create the local `.env` files                                                                           |
 | `npm run mock:push`            | Mock Expo / OneSignal server that prints every push                                                     |
+| `npm run mock:roster`          | Mock DemoShift roster system: OAuth, REST API, signed webhooks, random 429 / 503 answers                |
 | `npm run lint` / `typecheck`   | ESLint and TypeScript for every workspace                                                               |
 | `npm run test:unit`            | Shared, web and mobile unit tests                                                                       |
 | `npm run test:integration`     | Integration tests (needs the local stack)                                                               |
@@ -357,6 +375,13 @@ DEFINER` function pins an empty `search_path`.
   instead of edits, triggers that stop changes and deletes, storage upload rules (role,
   organisation, path, file type), no direct download for anyone, and `attachment-url`
   over HTTP (signed link and log row, 404 without a visit today, 401 without a user).
+- The roster integration against the DemoShift mock: the OAuth flow (PKCE, a state that
+  belongs to one user and works once, a refused code, tokens only in Vault), idempotent
+  full syncs, 429 with Retry-After, 5xx backoff, a run that keeps failing (cursor kept,
+  nothing removed, one push, then resumed from the same page), token refresh and a
+  refused refresh token, signed webhooks (redelivery, a late older version, a bad
+  signature, an old timestamp, an unknown account, a delete), linking employees,
+  read-only imported shifts, isolation and disconnecting.
 
 "Time travel" in tests is done with data (a visit dated yesterday), never by mocking the
 clock. The tests create fixture visits on today's and future lists and remove or cancel
@@ -364,6 +389,77 @@ them afterwards; run `npm run db:reset` for pristine demo data.
 
 Jest cannot run async Server Components, so the web unit tests cover client components
 and pure logic. Native mobile builds are not part of CI.
+
+## Roster integration
+
+Shifts can come from a workforce-scheduling system. **No real system was available for
+this project**, so the provider, _DemoShift_, is fictional: a local mock
+(`scripts/lib/mock-roster-server.cjs`) implements its OAuth server, REST API and webhooks
+with fictional data. The integration talks to it over HTTP exactly as it would to a real
+provider; only the URLs come from `supabase/functions/.env`.
+
+To try it, run the mock in a second terminal, then open **Integraatiot** in the web app
+and click **Yhdistä**:
+
+```bash
+npm run mock:roster
+```
+
+By default 10 % of the mock's API answers are random 429 or 503 errors, so retries show
+up in the sync log. `MOCK_ROSTER_FAULTS=0` turns them off.
+
+```mermaid
+sequenceDiagram
+  participant B as Supervisor's browser
+  participant F as roster-oauth / roster-sync
+  participant D as Database + Vault
+  participant P as DemoShift (mock)
+  B->>F: start
+  F->>D: hash(state), PKCE verifier (10 min, this user)
+  F-->>B: consent URL with S256 challenge
+  B->>P: approve
+  P-->>B: redirect with code and state
+  B->>F: callback(code, state)
+  F->>D: use up the state (same user, once)
+  F->>P: code + verifier, then subscribe to webhooks
+  F->>D: tokens and webhook secret into Vault, start the first sync
+  loop each page (employees, then shifts)
+    F->>P: GET page (cursor)
+    F->>D: apply the page and save the next cursor, one transaction
+  end
+  P-)F: shift.updated (signed webhook)
+```
+
+How it holds up when things go wrong:
+
+- **Tokens**: the access token is refreshed a minute before it expires, or after a 401.
+  Refresh tokens rotate, so the new pair is saved before it is used. If the provider
+  refuses the refresh token, the connection becomes "Yhdistettävä uudelleen" and the
+  supervisors get one push.
+- **Full sync** (`roster-sync`): employees, then shifts from 7 days back to 28 ahead, 100
+  per page. Every request is retried: after a 429 it waits `Retry-After` (at most 30 s);
+  after a 5xx or a network error it backs off exponentially with full jitter; at most 5
+  attempts. A run that still fails keeps its cursor, and the next attempt (after 5, 15
+  and 45 minutes, or "Synkronoi nyt") resumes it from the same page. One run per
+  connection at a time, guarded by a heartbeat.
+- **Deletes**: a shift the provider no longer lists is removed only after a run has read
+  every page, never after a partial one.
+- **Webhooks** (`roster-webhook`): an HMAC-SHA256 signature over the timestamp and the
+  raw body, compared in constant time; a request older than 5 minutes is refused. The
+  event id is stored in the same transaction as the change, so a redelivery changes
+  nothing. Every shift has a version: a late, older version is ignored, and a deleted
+  shift stays as a tombstone so it cannot come back. If applying fails, the endpoint
+  answers 5xx and the provider retries.
+- **Nightly reconciliation**: a `pg_cron` job every 15 minutes runs whatever is due:
+  the night's full sync after 02:00 (Helsinki time), a retry after a failure, or a run
+  whose worker stopped. Every run is logged with its counters (pages, shifts, created,
+  updated, removed, skipped, retries, 429s) and shown on the page. On the first failure
+  in a row the supervisors get a web push with no names in it.
+- **Employees**: a provider employee is linked automatically when exactly one active
+  staff member has the same name. The rest are linked on the page, and their waiting
+  shifts move at once. An imported shift takes over a manual one on the same day (one
+  shift per employee per day). Disconnecting revokes the token, removes the webhook
+  subscription, deletes the Vault secrets and keeps the imported shifts as ordinary ones.
 
 ## Push notifications and accounts
 
@@ -457,6 +553,10 @@ Reaching the local Supabase stack from a device:
   demo-only.
 - **Edge Functions**: `supabase functions deploy`, and set the push variables with
   `supabase secrets set`.
+- **Roster integration**: set the `ROSTER_*` variables and `WEB_APP_URL` with
+  `supabase secrets set`, and register `<WEB_APP_URL>/integrations/callback` as the
+  redirect URI at the provider. Without them the page says the integration is not
+  configured. There is no real provider to point them at; DemoShift is a mock.
 
 ## Differences from the plan
 
@@ -505,5 +605,10 @@ Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes
 - **Edge Function hot reload on Windows**: file changes are not always picked up by the
   running container. After editing a function, run
   `docker restart supabase_edge_runtime_kotiohjaus`.
+- **Roster integration**: tested only against the mock, since no real provider was
+  available. A connection that must be reauthorised is fixed by disconnecting and
+  connecting again. If the provider rotates a refresh token but its answer is lost on
+  the way, the next refresh is refused and a supervisor has to reconnect. The board does
+  not yet mark which shifts were imported.
 - Travel time between visits is not modelled; route optimisation, billing, reporting and
   Kanta integration are out of scope.
