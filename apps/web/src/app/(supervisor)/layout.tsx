@@ -15,6 +15,7 @@ const NAV = [
   { href: '/clients', label: fi.nav.clients },
   { href: '/incidents', label: fi.nav.incidents },
   { href: '/announcements', label: fi.nav.announcements },
+  { href: '/integrations', label: fi.nav.integrations },
 ];
 
 /** Reads the session, so it streams in behind its own Suspense boundary. */

@@ -28,6 +28,8 @@ export interface TestContext {
   publishableKey: string;
   secretKey: string;
   mockUrl: string;
+  /** The DemoShift mock (scripts/lib/mock-roster-server.cjs). */
+  rosterUrl: string;
   sessions: Record<UserName, { accessToken: string; userId: string }>;
 }
 

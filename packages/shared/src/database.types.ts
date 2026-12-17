@@ -259,6 +259,58 @@ isOneToOne: false
       referencedColumns: ["org_id","id"]
     }
                   ]
+                },"external_employees": {
+                  Row: {
+                    "connection_id": string,"display_name": string,"external_id": string,"id": string,"is_active": boolean,"last_seen_run_id": string | null,"link_method": string | null,"org_id": string,"updated_at": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "connection_id": string,"display_name": string,"external_id": string,"id"?: string,"is_active"?: boolean,"last_seen_run_id"?: string | null,"link_method"?: string | null,"org_id": string,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "connection_id"?: string,"display_name"?: string,"external_id"?: string,"id"?: string,"is_active"?: boolean,"last_seen_run_id"?: string | null,"link_method"?: string | null,"org_id"?: string,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "external_employees_org_id_connection_id_fkey"
+      columns: ["org_id","connection_id"]
+isOneToOne: false
+      referencedRelation: "integration_connections"
+      referencedColumns: ["org_id","id"]
+    },{
+      foreignKeyName: "external_employees_org_id_user_id_fkey"
+      columns: ["org_id","user_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["org_id","user_id"]
+    }
+                  ]
+                },"external_shifts": {
+                  Row: {
+                    "applied_shift_id": string | null,"apply_status": string,"connection_id": string,"deleted": boolean,"deleted_reason": string | null,"ends_at": string | null,"external_employee_id": string | null,"external_id": string,"first_seen_at": string,"id": string,"last_seen_run_id": string | null,"org_id": string,"starts_at": string | null,"status": string | null,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applied_shift_id"?: string | null,"apply_status"?: string,"connection_id": string,"deleted"?: boolean,"deleted_reason"?: string | null,"ends_at"?: string | null,"external_employee_id"?: string | null,"external_id": string,"first_seen_at"?: string,"id"?: string,"last_seen_run_id"?: string | null,"org_id": string,"starts_at"?: string | null,"status"?: string | null,"updated_at"?: string,"version": number
+                  }
+                  Update: {
+                    "applied_shift_id"?: string | null,"apply_status"?: string,"connection_id"?: string,"deleted"?: boolean,"deleted_reason"?: string | null,"ends_at"?: string | null,"external_employee_id"?: string | null,"external_id"?: string,"first_seen_at"?: string,"id"?: string,"last_seen_run_id"?: string | null,"org_id"?: string,"starts_at"?: string | null,"status"?: string | null,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "external_shifts_applied_shift_id_fkey"
+      columns: ["applied_shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "external_shifts_org_id_connection_id_fkey"
+      columns: ["org_id","connection_id"]
+isOneToOne: false
+      referencedRelation: "integration_connections"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
                 },"incidents": {
                   Row: {
                     "created_at": string,"id": string,"message": string | null,"org_id": string,"reported_by": string,"resolved_at": string | null,"resolved_by": string | null,"type": Database["public"]['Enums']["incident_type"],"visit_id": string
@@ -288,6 +340,86 @@ isOneToOne: false
       columns: ["org_id","visit_id"]
 isOneToOne: false
       referencedRelation: "visits"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"integration_connections": {
+                  Row: {
+                    "connected_at": string,"connected_by": string | null,"consecutive_failures": number,"disconnected_at": string | null,"disconnected_by": string | null,"external_account_id": string,"external_account_name": string,"id": string,"last_error": string | null,"last_success_at": string | null,"org_id": string,"provider": string,"scopes": (string)[],"status": string,"token_secret_id": string | null,"webhook_secret_id": string | null,"webhook_subscription_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "connected_at"?: string,"connected_by"?: string | null,"consecutive_failures"?: number,"disconnected_at"?: string | null,"disconnected_by"?: string | null,"external_account_id": string,"external_account_name": string,"id"?: string,"last_error"?: string | null,"last_success_at"?: string | null,"org_id": string,"provider": string,"scopes"?: (string)[],"status"?: string,"token_secret_id"?: string | null,"webhook_secret_id"?: string | null,"webhook_subscription_id"?: string | null
+                  }
+                  Update: {
+                    "connected_at"?: string,"connected_by"?: string | null,"consecutive_failures"?: number,"disconnected_at"?: string | null,"disconnected_by"?: string | null,"external_account_id"?: string,"external_account_name"?: string,"id"?: string,"last_error"?: string | null,"last_success_at"?: string | null,"org_id"?: string,"provider"?: string,"scopes"?: (string)[],"status"?: string,"token_secret_id"?: string | null,"webhook_secret_id"?: string | null,"webhook_subscription_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "integration_connections_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"integration_oauth_states": {
+                  Row: {
+                    "code_verifier": string,"created_at": string,"expires_at": string,"org_id": string,"provider": string,"redirect_uri": string,"state_hash": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_verifier": string,"created_at"?: string,"expires_at"?: string,"org_id": string,"provider": string,"redirect_uri": string,"state_hash": string,"used_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "code_verifier"?: string,"created_at"?: string,"expires_at"?: string,"org_id"?: string,"provider"?: string,"redirect_uri"?: string,"state_hash"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "integration_oauth_states_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"integration_sync_runs": {
+                  Row: {
+                    "attempts": number,"connection_id": string,"created": number,"cursor": string | null,"error": string | null,"finished_at": string | null,"heartbeat_at": string | null,"id": string,"kind": string,"org_id": string,"pages": number,"phase": string,"rate_limited": number,"received": number,"removed": number,"retries": number,"skipped": number,"started_at": string,"status": string,"unchanged": number,"updated": number,"window_from": string,"window_to": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"connection_id": string,"created"?: number,"cursor"?: string | null,"error"?: string | null,"finished_at"?: string | null,"heartbeat_at"?: string | null,"id"?: string,"kind": string,"org_id": string,"pages"?: number,"phase"?: string,"rate_limited"?: number,"received"?: number,"removed"?: number,"retries"?: number,"skipped"?: number,"started_at"?: string,"status"?: string,"unchanged"?: number,"updated"?: number,"window_from": string,"window_to": string
+                  }
+                  Update: {
+                    "attempts"?: number,"connection_id"?: string,"created"?: number,"cursor"?: string | null,"error"?: string | null,"finished_at"?: string | null,"heartbeat_at"?: string | null,"id"?: string,"kind"?: string,"org_id"?: string,"pages"?: number,"phase"?: string,"rate_limited"?: number,"received"?: number,"removed"?: number,"retries"?: number,"skipped"?: number,"started_at"?: string,"status"?: string,"unchanged"?: number,"updated"?: number,"window_from"?: string,"window_to"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "integration_sync_runs_org_id_connection_id_fkey"
+      columns: ["org_id","connection_id"]
+isOneToOne: false
+      referencedRelation: "integration_connections"
+      referencedColumns: ["org_id","id"]
+    }
+                  ]
+                },"integration_webhook_events": {
+                  Row: {
+                    "connection_id": string,"duplicates": number,"event_id": string,"event_type": string,"external_id": string | null,"id": string,"org_id": string,"received_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "connection_id": string,"duplicates"?: number,"event_id": string,"event_type": string,"external_id"?: string | null,"id"?: string,"org_id": string,"received_at"?: string,"status"?: string
+                  }
+                  Update: {
+                    "connection_id"?: string,"duplicates"?: number,"event_id"?: string,"event_type"?: string,"external_id"?: string | null,"id"?: string,"org_id"?: string,"received_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "integration_webhook_events_org_id_connection_id_fkey"
+      columns: ["org_id","connection_id"]
+isOneToOne: false
+      referencedRelation: "integration_connections"
       referencedColumns: ["org_id","id"]
     }
                   ]
@@ -439,14 +571,14 @@ isOneToOne: false
                   ]
                 },"shifts": {
                   Row: {
-                    "created_at": string,"ends_at": string,"id": string,"org_id": string,"shift_date": string | null,"starts_at": string,"user_id": string
+                    "created_at": string,"ends_at": string,"id": string,"org_id": string,"shift_date": string | null,"source": string,"starts_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"ends_at": string,"id"?: string,"org_id": string,"shift_date"?: never,"starts_at": string,"user_id": string
+                    "created_at"?: string,"ends_at": string,"id"?: string,"org_id": string,"shift_date"?: never,"source"?: string,"starts_at": string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"ends_at"?: string,"id"?: string,"org_id"?: string,"shift_date"?: never,"starts_at"?: string,"user_id"?: string
+                    "created_at"?: string,"ends_at"?: string,"id"?: string,"org_id"?: string,"shift_date"?: never,"source"?: string,"starts_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -628,6 +760,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"begin_roster_oauth":
+{ Args: { "p_code_verifier": string,"p_redirect_uri": string,"p_state_hash": string }; Returns: undefined
+                           },
 "bulk_assign":
 { Args: { "p_items": Json,"p_team_id": string,"p_visit_date": string }; Returns: {
               "assigned_to": string | null,
@@ -659,6 +794,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"claim_roster_oauth_state":
+{ Args: { "p_state_hash": string }; Returns: {
+              "code_verifier": string,"org_id": string,"redirect_uri": string
+            }[]
+                           },
 "end_medication":
 { Args: { "p_medication_id": string,"p_reason": string }; Returns: undefined
                            },
@@ -709,6 +849,9 @@ isOneToOne: false
               "assignee_id": string,"assignee_name": string,"client_name": string,"duration_min": number,"sort_order": number,"status": Database["public"]['Enums']["visit_status"],"visit_id": string,"window_end": string,"window_start": string
             }[]
                            },
+"link_roster_employee":
+{ Args: { "p_external_employee_id": string,"p_user_id": string }; Returns: undefined
+                           },
 "mark_late_visits":
 { Args: Record<PropertyKey, never>; Returns: {
               "org_id": string,"team_id": string,"visit_id": string,"window_end": string
@@ -725,6 +868,171 @@ isOneToOne: false
                            },
 "report_incident":
 { Args: { "p_message"?: string,"p_type": Database["public"]['Enums']["incident_type"],"p_visit_id": string }; Returns: string
+                           },
+"request_roster_sync":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"roster_apply_page":
+{ Args: { "p_next_cursor": string,"p_run_id": string,"p_shifts": Json }; Returns: {
+              "attempts": number,
+"connection_id": string,
+"created": number,
+"cursor": string | null,
+"error": string | null,
+"finished_at": string | null,
+"heartbeat_at": string | null,
+"id": string,
+"kind": string,
+"org_id": string,
+"pages": number,
+"phase": string,
+"rate_limited": number,
+"received": number,
+"removed": number,
+"retries": number,
+"skipped": number,
+"started_at": string,
+"status": string,
+"unchanged": number,
+"updated": number,
+"window_from": string,
+"window_to": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "integration_sync_runs"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"roster_apply_webhook_event":
+{ Args: { "p_connection_id": string,"p_event_id": string,"p_event_type": string,"p_shift": Json }; Returns: string
+                           },
+"roster_claim_run":
+{ Args: { "p_connection_id": string,"p_kind": string }; Returns: {
+              "attempts": number,
+"connection_id": string,
+"created": number,
+"cursor": string | null,
+"error": string | null,
+"finished_at": string | null,
+"heartbeat_at": string | null,
+"id": string,
+"kind": string,
+"org_id": string,
+"pages": number,
+"phase": string,
+"rate_limited": number,
+"received": number,
+"removed": number,
+"retries": number,
+"skipped": number,
+"started_at": string,
+"status": string,
+"unchanged": number,
+"updated": number,
+"window_from": string,
+"window_to": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "integration_sync_runs"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"roster_disconnect":
+{ Args: { "p_connection_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"roster_due_connections":
+{ Args: { "p_now"?: string }; Returns: {
+              "connection_id": string,"reason": string
+            }[]
+                           },
+"roster_fail_run":
+{ Args: { "p_error": string,"p_rate_limited": number,"p_retries": number,"p_run_id": string }; Returns: Json
+                           },
+"roster_finish_run":
+{ Args: { "p_rate_limited": number,"p_retries": number,"p_run_id": string }; Returns: {
+              "attempts": number,
+"connection_id": string,
+"created": number,
+"cursor": string | null,
+"error": string | null,
+"finished_at": string | null,
+"heartbeat_at": string | null,
+"id": string,
+"kind": string,
+"org_id": string,
+"pages": number,
+"phase": string,
+"rate_limited": number,
+"received": number,
+"removed": number,
+"retries": number,
+"skipped": number,
+"started_at": string,
+"status": string,
+"unchanged": number,
+"updated": number,
+"window_from": string,
+"window_to": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "integration_sync_runs"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"roster_get_credentials":
+{ Args: { "p_connection_id": string }; Returns: Json
+                           },
+"roster_mark_reauth_required":
+{ Args: { "p_connection_id": string,"p_error": string }; Returns: undefined
+                           },
+"roster_pause_run":
+{ Args: { "p_rate_limited": number,"p_retries": number,"p_run_id": string }; Returns: undefined
+                           },
+"roster_save_connection":
+{ Args: { "p_account_id": string,"p_account_name": string,"p_org_id": string,"p_scopes": (string)[],"p_tokens": Json,"p_user_id": string,"p_webhook_secret": string,"p_webhook_subscription_id": string }; Returns: string
+                           },
+"roster_save_employees":
+{ Args: { "p_employees": Json,"p_next_cursor": string,"p_run_id": string }; Returns: {
+              "attempts": number,
+"connection_id": string,
+"created": number,
+"cursor": string | null,
+"error": string | null,
+"finished_at": string | null,
+"heartbeat_at": string | null,
+"id": string,
+"kind": string,
+"org_id": string,
+"pages": number,
+"phase": string,
+"rate_limited": number,
+"received": number,
+"removed": number,
+"retries": number,
+"skipped": number,
+"started_at": string,
+"status": string,
+"unchanged": number,
+"updated": number,
+"window_from": string,
+"window_to": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "integration_sync_runs"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"roster_store_tokens":
+{ Args: { "p_connection_id": string,"p_tokens": Json }; Returns: undefined
+                           },
+"roster_webhook_secret":
+{ Args: { "p_account_id": string }; Returns: {
+              "connection_id": string,"secret": string
+            }[]
                            },
 "save_care_plan":
 { Args: { "p_client_id": string,"p_goals": string,"p_review_date"?: string,"p_sections": Json }; Returns: Json

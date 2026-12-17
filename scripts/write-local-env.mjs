@@ -5,18 +5,21 @@
 //   apps/web/.env.local       local API URL + PUBLISHABLE key
 //   apps/mobile/.env.local    local API URL + PUBLISHABLE key
 //
-// Existing files are never overwritten (pass --force to rewrite the two app files).
+// Existing files are never overwritten (pass --force to rewrite the two app files). An existing
+// supabase/.env or supabase/functions/.env only gets the keys that its .env.example has gained.
 // The SECRET key is never written anywhere by this script.
 //
+//   --functions-only   only the two supabase/ files (used by `npm run db:start`)
 //   --lan   rewrite apps/mobile/.env.local with this computer's address on the local
 //           network instead of 127.0.0.1, so a phone on the same Wi-Fi can reach the stack.
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { localStatus, repoRoot } from './lib/local-stack.mjs';
 
 const force = process.argv.includes('--force');
 const lan = process.argv.includes('--lan');
+const functionsOnly = process.argv.includes('--functions-only');
 
 /** This computer's IPv4 address on the home or office network, or null. */
 function lanAddress() {
@@ -37,20 +40,44 @@ function lanAddress() {
 // Docker engine (CI) set MOCK_PUSH_HOST to the docker0 address, usually 172.17.0.1.
 const mockPushHost = process.env.MOCK_PUSH_HOST;
 
+const KEY_RE = /^([A-Z0-9_]+)=/;
+
 function copyExample(dir) {
   const target = join(repoRoot, dir, '.env');
   const example = join(repoRoot, dir, '.env.example');
-  if (existsSync(target)) {
+  let content = readFileSync(example, 'utf8');
+  if (mockPushHost) content = content.replaceAll('host.docker.internal', mockPushHost);
+
+  if (!existsSync(target)) {
+    writeFileSync(target, content, 'utf8');
+    console.log(`Created  ${dir}/.env (from .env.example)`);
+    return;
+  }
+
+  // An older .env keeps every value it has; only the keys that .env.example has gained since
+  // are appended, with their example values.
+  const current = readFileSync(target, 'utf8');
+  const have = new Set(
+    current
+      .split(/\r?\n/)
+      .map((line) => KEY_RE.exec(line)?.[1])
+      .filter(Boolean),
+  );
+  const missing = content.split(/\r?\n/).filter((line) => {
+    const key = KEY_RE.exec(line)?.[1];
+    return key !== undefined && !have.has(key);
+  });
+  if (missing.length === 0) {
     console.log(`Kept     ${dir}/.env`);
     return;
   }
-  if (mockPushHost) {
-    const content = readFileSync(example, 'utf8').replaceAll('host.docker.internal', mockPushHost);
-    writeFileSync(target, content, 'utf8');
-  } else {
-    copyFileSync(example, target);
-  }
-  console.log(`Created  ${dir}/.env (from .env.example)`);
+  writeFileSync(
+    target,
+    `${current.replace(/\s*$/, '')}\n\n# Added from .env.example\n${missing.join('\n')}\n`,
+    'utf8',
+  );
+  const keys = missing.map((line) => KEY_RE.exec(line)?.[1]).join(', ');
+  console.log(`Updated  ${dir}/.env (added ${keys})`);
 }
 
 /** Fills NAME=value lines of the example with real local values. */
@@ -74,6 +101,7 @@ function writeAppEnv(dir, values, overwrite = force) {
 
 copyExample('supabase');
 copyExample(join('supabase', 'functions'));
+if (functionsOnly) process.exit(0);
 
 let status;
 try {
