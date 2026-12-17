@@ -8,6 +8,7 @@ import { UNASSIGNED, hasMissingInstructions, validateAssignment } from '@kotiohj
 import type { AssignmentWarning, BoardVisit, ColumnId } from '@kotiohjaus/shared';
 import type { BoardData } from '@/lib/data/board';
 import { fi } from '@/lib/fi';
+import { AddVisitPanel } from './AddVisitPanel';
 import { BoardColumn, EmployeeHeader, UnassignedHeader } from './BoardColumn';
 import { BoardToolbar } from './BoardToolbar';
 import { VisitCard } from './VisitCard';
@@ -34,6 +35,11 @@ export function ScheduleBoard({ initial, today }: ScheduleBoardProps) {
   // on drop, through the pure moveVisit() in packages/shared.
   const [preview, setPreview] = useState<Record<ColumnId, string[]> | null>(null);
   const [openVisitId, setOpenVisitId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const openVisitPanel = (id: string) => {
+    setAdding(false);
+    setOpenVisitId(id);
+  };
 
   const columns = preview ?? board.columns;
   const visitsOf = (column: ColumnId): BoardVisit[] =>
@@ -60,6 +66,10 @@ export function ScheduleBoard({ initial, today }: ScheduleBoardProps) {
         onPublished={setPublishedAt}
         onRows={applyRows}
         onRefetch={refetch}
+        onAddVisit={() => {
+          setOpenVisitId(null);
+          setAdding(true);
+        }}
       />
 
       <p className="sr-only" id="board-drag-hint">
@@ -109,7 +119,7 @@ export function ScheduleBoard({ initial, today }: ScheduleBoardProps) {
                 column={UNASSIGNED}
                 warnings={hasMissingInstructions(visit) ? ['missing_instructions'] : []}
                 qualificationName={qualificationName(visit.requiredQualificationId)}
-                onOpen={setOpenVisitId}
+                onOpen={openVisitPanel}
               />
             ))}
           </BoardColumn>
@@ -146,7 +156,7 @@ export function ScheduleBoard({ initial, today }: ScheduleBoardProps) {
                       column={employee.id}
                       warnings={warnings}
                       qualificationName={qualificationName(visit.requiredQualificationId)}
-                      onOpen={setOpenVisitId}
+                      onOpen={openVisitPanel}
                     />
                   );
                 })}
@@ -161,11 +171,20 @@ export function ScheduleBoard({ initial, today }: ScheduleBoardProps) {
           // A new version means someone changed the visit: start from the fresh values.
           key={`${openVisit.id}:${openVisit.version}`}
           visit={openVisit}
+          today={today}
           assigneeName={employeeName(openVisit.assignedTo)}
-          qualificationName={qualificationName(openVisit.requiredQualificationId)}
+          qualifications={data.qualifications}
           onClose={() => setOpenVisitId(null)}
           onRow={(row) => applyRows([row])}
           onRefetch={refetch}
+        />
+      )}
+
+      {adding && (
+        <AddVisitPanel
+          data={data}
+          onClose={() => setAdding(false)}
+          onCreated={(row, clientName) => applyRows([row], { [row.client_id]: clientName })}
         />
       )}
     </div>

@@ -15,7 +15,7 @@ drag-and-drop board, and employees work through their list on a phone.
 | **Supervisor web app**  | Next.js 16 (App Router), drag-and-drop board with `@dnd-kit/react`, OneSignal web push             |
 | **Employee mobile app** | Expo SDK 58 (React Native 0.88), Expo Router, Expo push, offline outbox                            |
 | **Backend**             | Supabase: Postgres with row level security, RPCs, Realtime Broadcast, Edge Functions, `pg_cron`    |
-| **Tests**               | Jest: 52 shared, 16 web, 60 mobile unit tests and 220 integration tests against a real local stack |
+| **Tests**               | Jest: 57 shared, 16 web, 60 mobile unit tests and 229 integration tests against a real local stack |
 
 The UI is in Finnish. Code, comments and this README are in English. The original design
 document is [PLAN.md](PLAN.md).
@@ -122,7 +122,11 @@ onwards is unassigned and unpublished.
 - Other supervisors' changes arrive over Realtime within about a second.
 - "Copy previous week", "Create visits" from visit plans, and "Publish list", which
   pushes "your list is published" to the affected employees.
-- Visit instructions and task lists, optionally applied to all future visits of the plan.
+- "Lisää käynti": a one-off visit for a client of the team, for today or a later day,
+  unassigned or straight to an employee. Each visit's panel ("Muokkaa") edits its time
+  window, duration and required qualification while it is planned and not in the past,
+  and its instructions and task list, optionally for all future visits of the plan. On a
+  published list the employee gets a push about the new visit or the new time.
 - Clients (sensitive details behind an access-logged RPC), incidents with live updates,
   and announcements.
 - Client records, one tab each: Hoitosuunnitelma (goals plus need and actions per area;
@@ -356,6 +360,10 @@ What they cover:
   without a published visit today (yesterday's visit no longer counts).
 - Documentation and the access log cannot be changed by the author, a supervisor or the
   service role.
+- Adding and editing visits (`create_visit`, `update_visit_details`): supervisors of the
+  client's organisation only, today to a year ahead, a window that ends after it starts
+  and holds the duration, qualifications and assignees of the own organisation, version
+  conflicts, the board order, and the employee's push on a published list.
 - `assign_visit` rejects a stale version and a call from an employee; reordering does
   not bump versions.
 - The visit state machine, column grants, visit generation (idempotent, correct on DST
@@ -589,9 +597,9 @@ Decisions D1–D8 in [PLAN.md](PLAN.md) were taken as recommended. Other changes
   and on pull requests.
 - **Mouse and touch dragging** were checked through the keyboard path and unit tests;
   the automated browser used during development cannot produce a real pointer drag.
-- **No UI yet** for managing staff, shifts, qualifications, visit plans or new clients,
-  and no dialog for adding an extra visit. The database, RLS and RPCs support them; the
-  seed provides the data.
+- **No UI yet** for managing staff, shifts, qualifications, visit plans or new clients.
+  The database, RLS and RPCs support them; the seed provides the data. A visit's day
+  cannot be changed; cancel it and add a new one.
 - **Care records**: the web shows the latest care plan and risk assessment; earlier
   versions are kept in the database but there is no history view yet. If registering an
   upload fails, the file stays in the bucket without a row (supervisors cannot delete

@@ -67,3 +67,37 @@ export function parseTasks(value: unknown): VisitTask[] {
 export function parseCompletedTasks(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
+
+export const VISIT_DURATION_MIN = 5;
+export const VISIT_DURATION_MAX = 480;
+
+export type VisitTimeProblem =
+  'invalid_time' | 'end_before_start' | 'duration_range' | 'does_not_fit';
+
+function minutesOfDay(time: string): number | null {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/**
+ * The same rules as private.visit_window() in the database: a window on one day ('HH:mm',
+ * Helsinki time) that ends after it starts, and a duration of 5-480 minutes that fits in it.
+ */
+export function validateVisitTimes(
+  start: string,
+  end: string,
+  durationMin: number,
+): VisitTimeProblem | null {
+  const from = minutesOfDay(start);
+  const to = minutesOfDay(end);
+  if (from === null || to === null) return 'invalid_time';
+  if (to <= from) return 'end_before_start';
+  if (
+    !Number.isInteger(durationMin) ||
+    durationMin < VISIT_DURATION_MIN ||
+    durationMin > VISIT_DURATION_MAX
+  ) {
+    return 'duration_range';
+  }
+  return durationMin > to - from ? 'does_not_fit' : null;
+}

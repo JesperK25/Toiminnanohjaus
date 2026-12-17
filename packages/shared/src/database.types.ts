@@ -799,6 +799,37 @@ isOneToOne: false
               "code_verifier": string,"org_id": string,"redirect_uri": string
             }[]
                            },
+"create_visit":
+{ Args: { "p_assignee"?: string,"p_client_id": string,"p_duration_min": number,"p_instructions"?: string,"p_required_qualification_id"?: string,"p_visit_date": string,"p_window_end": string,"p_window_start": string }; Returns: {
+              "assigned_to": string | null,
+"cancel_reason": string | null,
+"client_id": string,
+"created_at": string,
+"duration_min": number,
+"ended_at": string | null,
+"id": string,
+"instructions": string | null,
+"late_alerted_at": string | null,
+"org_id": string,
+"plan_id": string | null,
+"required_qualification_id": string | null,
+"sort_order": number,
+"started_at": string | null,
+"status": Database["public"]['Enums']["visit_status"],
+"tasks": NonNullable<Json>,
+"team_id": string,
+"updated_at": string,
+"version": number,
+"visit_date": string,
+"window_end": string,
+"window_start": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "visits"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "end_medication":
 { Args: { "p_medication_id": string,"p_reason": string }; Returns: undefined
                            },
@@ -1074,6 +1105,37 @@ isOneToOne: false
 "unregister_push_token":
 { Args: { "p_token": string }; Returns: undefined
                            },
+"update_visit_details":
+{ Args: { "p_duration_min": number,"p_expected_version": number,"p_required_qualification_id"?: string,"p_visit_id": string,"p_window_end": string,"p_window_start": string }; Returns: {
+              "assigned_to": string | null,
+"cancel_reason": string | null,
+"client_id": string,
+"created_at": string,
+"duration_min": number,
+"ended_at": string | null,
+"id": string,
+"instructions": string | null,
+"late_alerted_at": string | null,
+"org_id": string,
+"plan_id": string | null,
+"required_qualification_id": string | null,
+"sort_order": number,
+"started_at": string | null,
+"status": Database["public"]['Enums']["visit_status"],
+"tasks": NonNullable<Json>,
+"team_id": string,
+"updated_at": string,
+"version": number,
+"visit_date": string,
+"window_end": string,
+"window_start": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "visits"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "update_visit_instructions":
 { Args: { "p_apply_to_future": boolean,"p_expected_version": number,"p_instructions": string,"p_tasks": Json,"p_visit_id": string }; Returns: {
               "assigned_to": string | null,

@@ -1,5 +1,10 @@
 // Every UI string of the supervisor web app. Finnish only; no i18n library.
-import type { AssignmentWarning, VisitStatus, WorkloadLevel } from '@kotiohjaus/shared';
+import type {
+  AssignmentWarning,
+  VisitStatus,
+  VisitTimeProblem,
+  WorkloadLevel,
+} from '@kotiohjaus/shared';
 
 export const fi = {
   appName: 'Kotiohjaus',
@@ -66,7 +71,7 @@ export const fi = {
     nextDay: 'Seuraava päivä',
     today: 'Tänään',
     date: 'Päivä',
-    openInstructions: 'Ohjeet',
+    openInstructions: 'Muokkaa',
     dragHint:
       'Raahaa hiirellä tai kosketuksella. Näppäimistöllä: siirry korttiin sarkaimella, nosta välilyönnillä, siirrä nuolilla ja pudota välilyönnillä.',
     moved: (client: string, column: string) => `${client} siirretty: ${column}.`,
@@ -92,6 +97,9 @@ export const fi = {
       `Jaetaanko jakamattomat käynnit samoille työntekijöille kuin ${date}? Jo jaettuihin käynteihin ei kosketa.`,
     copyDone: (n: number) => (n === 1 ? '1 käynti jaettu.' : `${n} käyntiä jaettu.`),
     copyNothing: 'Kopioitavaa ei löytynyt: edellisen viikon tekijät eivät ole vuorossa.',
+
+    addVisit: 'Lisää käynti',
+    addVisitPast: 'Menneelle päivälle ei voi lisätä käyntiä.',
 
     generate: 'Luo käynnit',
     generateDone: (n: number) =>
@@ -122,7 +130,7 @@ export const fi = {
   } satisfies Record<WorkloadLevel, string>,
 
   panel: {
-    title: 'Käynnin ohjeet',
+    title: 'Käynnin tiedot',
     window: 'Aikaikkuna',
     duration: 'Kesto',
     assignee: 'Tekijä',
@@ -136,13 +144,41 @@ export const fi = {
     removeTask: (label: string) => `Poista tehtävä ${label}`,
     applyToFuture: 'Päivitä myös tulevat käynnit',
     applyToFutureHint: 'Muuttaa myös käyntisuunnitelman oletusohjeen.',
-    saved: 'Ohjeet tallennettu.',
+    saved: 'Käynti tallennettu.',
+    timeTitle: 'Aika',
+    timeLocked: 'Aikaa voi muuttaa vain suunnitellulta käynniltä tänään tai myöhemmin.',
     cancelVisit: 'Peru käynti',
     markMissed: 'Merkitse toteutumattomaksi',
     cancelReason: 'Perumisen syy',
     cancelConfirm: 'Perutaanko käynti?',
     cancelled: 'Käynti peruttu.',
     readOnly: 'Käyntiä ei voi enää muokata.',
+  },
+
+  visitForm: {
+    newTitle: 'Uusi käynti',
+    client: 'Asiakas',
+    chooseClient: 'Valitse asiakas',
+    noClients: 'Tiimillä ei ole aktiivisia asiakkaita.',
+    start: 'Aikaisintaan',
+    end: 'Viimeistään',
+    duration: 'Kesto (min)',
+    qualification: 'Vaadittu pätevyys',
+    noQualification: 'Ei vaatimusta',
+    assignee: 'Työntekijä',
+    instructions: 'Ohje työntekijälle',
+    instructionsHint: 'Tehtävälistan voi lisätä käynnin tiedoista lisäämisen jälkeen.',
+    create: 'Lisää käynti',
+    creating: 'Lisätään…',
+    created: (client: string) => `Käynti lisätty: ${client}.`,
+    chooseClientFirst: 'Valitse asiakas.',
+    rejected: 'Tarkista tiedot: palvelin ei hyväksynyt käyntiä.',
+    problem: {
+      invalid_time: 'Anna kellonajat muodossa tt:mm.',
+      end_before_start: 'Aikaikkunan pitää päättyä myöhemmin kuin se alkaa.',
+      duration_range: 'Keston pitää olla 5–480 minuuttia.',
+      does_not_fit: 'Kesto ei mahdu aikaikkunaan.',
+    } satisfies Record<VisitTimeProblem, string>,
   },
 
   clients: {
